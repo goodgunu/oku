@@ -16,7 +16,10 @@ function availabilityLabel(value: ArchiveRecord["availability"]): string {
 }
 
 function csvCell(value: string | number | null | undefined): string {
-  const raw = value == null ? "" : String(value);
+  let raw = value == null ? "" : String(value);
+  if (/^[=+\-@\t\r]/.test(raw)) {
+    raw = `'${raw}`;
+  }
   if (/[",\r\n]/.test(raw)) {
     return `"${raw.replace(/"/g, '""')}"`;
   }

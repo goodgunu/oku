@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { canonicalMetadata } from "@/components/json-ld";
 import { LibraryList } from "@/components/library-list";
 import { LineAddCard } from "@/components/line-add-card";
 import { LoginGate } from "@/components/login-gate";
@@ -7,6 +9,10 @@ import { latestCheckedAt } from "@/lib/format";
 import { listRecords } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  ...canonicalMetadata("/"),
+};
 
 export default async function HomePage() {
   const id = await identity();

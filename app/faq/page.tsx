@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: "よくある質問・料金と保存期間",
   description: "おくの料金、保存件数・保存期間、対応するURL、通知の止め方、退会・データ削除、写真の扱いについて。",
   ...canonicalMetadata("/faq"),
+  openGraph: {
+    url: "/faq",
+  },
 };
 
 const FAQ_JSON_LD_ITEMS = [

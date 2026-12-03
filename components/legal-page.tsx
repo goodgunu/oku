@@ -17,6 +17,15 @@ export function LegalPage({ title, children }: { title: string; children: React.
         <h1 className="text-xl font-bold text-ink sm:text-2xl">{title}</h1>
         {children}
       </div>
+      <nav
+        aria-label="関連ページ"
+        className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-border pt-4 text-xs font-bold text-muted"
+      >
+        <Link href="/faq" className="hover:text-ink hover:underline">よくある質問・料金</Link>
+        <Link href="/contact" className="hover:text-ink hover:underline">お問い合わせ</Link>
+        <Link href="/privacy" className="hover:text-ink hover:underline">プライバシーポリシー</Link>
+        <Link href="/terms" className="hover:text-ink hover:underline">利用規約</Link>
+      </nav>
     </div>
   );
 }

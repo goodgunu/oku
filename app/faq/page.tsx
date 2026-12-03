@@ -79,17 +79,17 @@ export default function FaqPage() {
         <p>次の4サイトの出品ページURLに対応しています。LINEで共有したときの紹介文が混ざっていても、中のURLを自動で読み取ります。</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong>ヤフオク！</strong>：<code>https://auctions.yahoo.co.jp/jp/auction/...</code>、
-            <code>https://page.auctions.yahoo.co.jp/jp/auction/...</code>（オークションID単体も対応）
+            <strong>ヤフオク！</strong>：<code className="break-all">https://auctions.yahoo.co.jp/jp/auction/...</code>、
+            <code className="break-all">https://page.auctions.yahoo.co.jp/jp/auction/...</code>（オークションID単体も対応）
           </li>
           <li>
-            <strong>メルカリ</strong>：<code>https://jp.mercari.com/item/...</code>
+            <strong>メルカリ</strong>：<code className="break-all">https://jp.mercari.com/item/...</code>
           </li>
           <li>
-            <strong>Yahoo!フリマ（PayPayフリマ）</strong>：<code>https://paypayfleamarket.yahoo.co.jp/item/...</code>
+            <strong>Yahoo!フリマ（PayPayフリマ）</strong>：<code className="break-all">https://paypayfleamarket.yahoo.co.jp/item/...</code>
           </li>
           <li>
-            <strong>ジモティー</strong>：<code>https://jmty.jp/...</code>
+            <strong>ジモティー</strong>：<code className="break-all">https://jmty.jp/...</code>
           </li>
         </ul>
       </Section>

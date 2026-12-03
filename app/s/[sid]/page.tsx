@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = [price, `おくで保存した出品（${listing.sourceLabel}）です。写真つきで見られます。`]
     .filter(Boolean)
     .join("。");
-  const image = listing.photoCount > 0 ? `${base}/api/share/${share.id}/photos/${listing.coverIndex}` : undefined;
+  const image = `${base}/s/${share.id}/opengraph-image`;
   return {
     metadataBase: new URL(base),
     title,
@@ -43,13 +43,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: `${base}/s/${share.id}`,
       siteName: "おく",
       type: "article",
-      ...(image ? { images: [{ url: image }] } : {}),
+      images: [{ url: image, width: 1200, height: 630, alt: title }],
     },
     twitter: {
-      card: image ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: price ? `${title} ${price}` : title,
       description,
-      ...(image ? { images: [image] } : {}),
+      images: [image],
     },
   };
 }
@@ -113,14 +113,14 @@ export default async function SharePage({ params }: Props) {
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {status && (
             <span
-              className={`rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${
+              className={`rounded px-1.5 py-0.5 text-xs font-bold text-white ${
                 listing.availability === "ended" ? "bg-ended" : "bg-live"
               }`}
             >
               {status}
             </span>
           )}
-          <span className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-bold text-ink/70">
+          <span className="rounded border border-border bg-background px-1.5 py-0.5 text-xs font-bold text-ink/70">
             {listing.sourceLabel}
           </span>
         </div>
@@ -157,7 +157,7 @@ export default async function SharePage({ params }: Props) {
         </Link>
       </section>
 
-      <p className="mt-6 text-center text-[11px] leading-5 text-muted">
+      <p className="mt-6 text-center text-xs leading-5 text-muted">
         {/^https?:\/\//.test(listing.sourceUrl) && (
           <>
             元の出品ページ:{" "}

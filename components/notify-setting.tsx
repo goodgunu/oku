@@ -12,20 +12,68 @@ type Props = {
   totalCount?: number;
 };
 
+type ApiResponse = {
+  enabled?: boolean;
+  minDropYen?: number;
+  remindEndingHours?: number;
+  quietStartHour?: number | null;
+  quietEndHour?: number | null;
+  lineLinked?: boolean;
+  history?: NotifyHistoryEntry[];
+};
+
 type State = {
   loading: boolean;
   enabled: boolean;
+  minDropYen: number;
+  remindEndingHours: number;
+  quietStartHour: number | null;
+  quietEndHour: number | null;
   lineLinked: boolean;
   saving: boolean;
+  savedNote: string;
   history: NotifyHistoryEntry[];
 };
+
+const DROP_OPTIONS = [
+  { value: 0, label: "すべての値下げ" },
+  { value: 500, label: "500円以上の値下げ" },
+  { value: 1000, label: "1,000円以上の値下げ" },
+  { value: 3000, label: "3,000円以上の値下げ" },
+  { value: 5000, label: "5,000円以上の値下げ" },
+  { value: 10000, label: "10,000円以上の値下げ" },
+];
+
+const REMIND_OPTIONS = [
+  { value: 0, label: "オフ" },
+  { value: 24, label: "終了24時間前" },
+  { value: 6, label: "終了6時間前" },
+];
+
+const QUIET_PRESETS = [
+  { value: "none", label: "設定しない", start: null, end: null },
+  { value: "22-7", label: "22:00〜翌7:00（夜間オフ）", start: 22, end: 7 },
+  { value: "23-8", label: "23:00〜翌8:00（夜間オフ）", start: 23, end: 8 },
+  { value: "0-7", label: "0:00〜7:00（深夜オフ）", start: 0, end: 7 },
+] as const;
+
+function quietPresetKey(start: number | null, end: number | null): string {
+  if (start == null || end == null) return "none";
+  const found = QUIET_PRESETS.find((p) => p.start === start && p.end === end);
+  return found ? found.value : "none";
+}
 
 export function NotifySettingCard({ lastCheckedAt = null, checkedCount = 0, totalCount = 0 }: Props) {
   const [state, setState] = useState<State>({
     loading: true,
     enabled: true,
+    minDropYen: 0,
+    remindEndingHours: 0,
+    quietStartHour: null,
+    quietEndHour: null,
     lineLinked: false,
     saving: false,
+    savedNote: "",
     history: [],
   });
 
@@ -33,13 +81,18 @@ export function NotifySettingCard({ lastCheckedAt = null, checkedCount = 0, tota
     let cancelled = false;
     fetch("/api/notify", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { enabled?: boolean; lineLinked?: boolean; history?: NotifyHistoryEntry[] } | null) => {
+      .then((data: ApiResponse | null) => {
         if (cancelled || !data) return;
         setState({
           loading: false,
           enabled: data.enabled ?? true,
+          minDropYen: data.minDropYen ?? 0,
+          remindEndingHours: data.remindEndingHours ?? 0,
+          quietStartHour: data.quietStartHour ?? null,
+          quietEndHour: data.quietEndHour ?? null,
           lineLinked: Boolean(data.lineLinked),
           saving: false,
+          savedNote: "",
           history: Array.isArray(data.history) ? data.history : [],
         });
       })
@@ -51,33 +104,44 @@ export function NotifySettingCard({ lastCheckedAt = null, checkedCount = 0, tota
     };
   }, []);
 
-  async function toggle() {
-    const next = !state.enabled;
-    setState((s) => ({ ...s, enabled: next, saving: true }));
+  async function savePatch(patch: Record<string, unknown>, note = "保存しました") {
+    setState((s) => ({ ...s, saving: true, savedNote: "" }));
     try {
       const res = await fetch("/api/notify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: next }),
+        body: JSON.stringify(patch),
       });
       if (res.ok) {
-        const data = (await res.json()) as { enabled: boolean; lineLinked: boolean; history?: NotifyHistoryEntry[] };
-        setState({
+        const data = (await res.json()) as ApiResponse;
+        setState((s) => ({
+          ...s,
           loading: false,
-          enabled: data.enabled,
-          lineLinked: data.lineLinked,
+          enabled: data.enabled ?? s.enabled,
+          minDropYen: data.minDropYen ?? s.minDropYen,
+          remindEndingHours: data.remindEndingHours ?? s.remindEndingHours,
+          quietStartHour: data.quietStartHour ?? null,
+          quietEndHour: data.quietEndHour ?? null,
+          lineLinked: Boolean(data.lineLinked),
           saving: false,
-          history: Array.isArray(data.history) ? data.history : state.history,
-        });
+          savedNote: note,
+          history: Array.isArray(data.history) ? data.history : s.history,
+        }));
       } else {
-        setState((s) => ({ ...s, enabled: !next, saving: false }));
+        setState((s) => ({ ...s, saving: false, savedNote: "保存できませんでした" }));
       }
     } catch {
-      setState((s) => ({ ...s, enabled: !next, saving: false }));
+      setState((s) => ({ ...s, saving: false, savedNote: "通信に失敗しました" }));
     }
   }
 
   const lastCheckedLabel = formatDateTimeJst(lastCheckedAt);
+  const conditionBadges: string[] = [];
+  if (state.minDropYen > 0) conditionBadges.push(`${state.minDropYen.toLocaleString("ja-JP")}円以上の値下げ`);
+  if (state.remindEndingHours > 0) conditionBadges.push(`終了${state.remindEndingHours}時間前`);
+  if (state.quietStartHour != null && state.quietEndHour != null) {
+    conditionBadges.push(`オフ ${state.quietStartHour}:00〜${state.quietEndHour}:00`);
+  }
 
   return (
     <section
@@ -88,7 +152,7 @@ export function NotifySettingCard({ lastCheckedAt = null, checkedCount = 0, tota
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold text-white"
+              className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold text-white"
               style={{ background: "#06C755" }}
             >
               LINE通知
@@ -119,7 +183,7 @@ export function NotifySettingCard({ lastCheckedAt = null, checkedCount = 0, tota
             role="switch"
             aria-checked={state.enabled}
             disabled={state.saving}
-            onClick={() => void toggle()}
+            onClick={() => void savePatch({ enabled: !state.enabled }, "")}
             className="motion-crossfade motion-press inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-border px-3 py-1.5 text-xs font-bold disabled:opacity-50 sm:self-center"
             style={
               state.enabled
@@ -136,6 +200,75 @@ export function NotifySettingCard({ lastCheckedAt = null, checkedCount = 0, tota
           </button>
         )}
       </div>
+
+      {/* 通知条件のカスタマイズ */}
+      {!state.loading && (
+        <details className="rounded-xl border border-border/80 bg-background/70 px-3.5 py-2.5 text-xs">
+          <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 font-bold text-ink">
+            <span>通知条件をカスタマイズ</span>
+            <span className="font-normal text-muted">
+              {conditionBadges.length > 0 ? conditionBadges.join("・") : "標準設定（すべての値下げ）"}
+            </span>
+          </summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <label className="space-y-1">
+              <span className="block font-bold text-ink">値下げ額のしきい値</span>
+              <select
+                value={state.minDropYen}
+                disabled={state.saving}
+                onChange={(e) => void savePatch({ minDropYen: Number(e.target.value) })}
+                className="w-full rounded-lg border border-border bg-card px-2.5 py-2 text-xs text-ink"
+              >
+                {DROP_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-1">
+              <span className="block font-bold text-ink">終了前リマインド</span>
+              <select
+                value={state.remindEndingHours}
+                disabled={state.saving}
+                onChange={(e) => void savePatch({ remindEndingHours: Number(e.target.value) })}
+                className="w-full rounded-lg border border-border bg-card px-2.5 py-2 text-xs text-ink"
+              >
+                {REMIND_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-1">
+              <span className="block font-bold text-ink">通知オフ時間帯（日本時間）</span>
+              <select
+                value={quietPresetKey(state.quietStartHour, state.quietEndHour)}
+                disabled={state.saving}
+                onChange={(e) => {
+                  const preset = QUIET_PRESETS.find((p) => p.value === e.target.value) ?? QUIET_PRESETS[0];
+                  void savePatch({ quietStartHour: preset.start, quietEndHour: preset.end });
+                }}
+                className="w-full rounded-lg border border-border bg-card px-2.5 py-2 text-xs text-ink"
+              >
+                {QUIET_PRESETS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {state.savedNote && (
+            <p className="mt-2 font-bold text-emerald-700" role="status">
+              {state.savedNote}
+            </p>
+          )}
+        </details>
+      )}
 
       {/* 巡回・通知の稼働ログ */}
       <div className="rounded-xl border border-border/80 bg-background/70 px-3.5 py-2.5 text-xs">
@@ -181,17 +314,22 @@ export function NotifySettingCard({ lastCheckedAt = null, checkedCount = 0, tota
                       </span>
                       <div className="flex items-center gap-1.5">
                         {entry.dropCount > 0 && (
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
                             値下げ {entry.dropCount}件
                           </span>
                         )}
+                        {(entry.endingSoonCount ?? 0) > 0 && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
+                            まもなく終了 {entry.endingSoonCount}件
+                          </span>
+                        )}
                         {entry.endedCount > 0 && (
-                          <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[11px] font-bold text-stone-700">
+                          <span className="rounded-full bg-stone-200 px-2 py-0.5 text-xs font-bold text-stone-700">
                             終了 {entry.endedCount}件
                           </span>
                         )}
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                             entry.status === "sent"
                               ? "bg-[#EAFBF0] text-[#057A35]"
                               : "bg-red-100 text-red-700"

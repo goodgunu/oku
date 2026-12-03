@@ -1,4 +1,5 @@
-import { formatYen } from "@/lib/format";
+import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatYen } from "@/lib/format";
+import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
 import { sourceLabel } from "@/lib/source-labels";
 import type { ArchiveRecord } from "@/lib/types";
 
@@ -52,7 +53,22 @@ export const COMPARE_ROWS: CompareRow[] = [
   },
   {
     label: "終了日時",
-    value: (r) => r.endTimeLabel || "未記載",
+    value: (r) => formatEndedDate(r) || r.endTimeLabel || "未記載",
+  },
+  {
+    label: "終了・落札価格",
+    value: (r) =>
+      r.availability === "ended"
+        ? `${endedPriceHeading(r)} ${r.finalPriceLabel || formatYen(r.finalPriceYen ?? r.priceYen)}`
+        : "—",
+  },
+  {
+    label: "掲載・保存日数",
+    value: (r) => formatElapsedDays(r.postedAt, r.savedAt, Date.now())?.label || "—",
+  },
+  {
+    label: "検討状況",
+    value: (r) => `${r.favorite ? "♥ " : ""}${WATCH_STATUS_LABELS[r.watchStatus || "watching"]}`,
   },
 ];
 

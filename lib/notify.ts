@@ -13,6 +13,7 @@ export type NotifyEvent =
       fromPrice: string;
       toPrice: string;
       deltaText: string;
+      dropYen?: number;
       at: string;
     }
   | {
@@ -21,15 +22,35 @@ export type NotifyEvent =
       name: string;
       price: string;
       at: string;
+    }
+  | {
+      kind: "ending_soon";
+      listingId: string;
+      name: string;
+      price: string;
+      endsAtLabel: string;
+      at: string;
     };
 
 export type NotifySettings = {
   enabled: boolean;
+  /** この金額（円）以上の値下げのみ通知する。0 はすべての値下げを通知。 */
+  minDropYen: number;
+  /** 終了何時間前からリマインド通知するか。0 はオフ（例: 6 / 24）。 */
+  remindEndingHours: number;
+  /** 通知オフ時間帯の開始時刻（JST 0〜23、null でオフ時間帯なし）。 */
+  quietStartHour: number | null;
+  /** 通知オフ時間帯の終了時刻（JST 0〜23、null でオフ時間帯なし）。 */
+  quietEndHour: number | null;
   updatedAt: string;
 };
 
+export type NotifySettingsPatch = Partial<
+  Pick<NotifySettings, "enabled" | "minDropYen" | "remindEndingHours" | "quietStartHour" | "quietEndHour">
+>;
+
 export type NotifyHistoryItem = {
-  kind: "drop" | "ended";
+  kind: "drop" | "ended" | "ending_soon";
   listingId: string;
   name: string;
   summary: string;
@@ -41,6 +62,7 @@ export type NotifyHistoryEntry = {
   status: "sent" | "failed";
   dropCount: number;
   endedCount: number;
+  endingSoonCount?: number;
   items: NotifyHistoryItem[];
 };
 
@@ -50,6 +72,70 @@ type QueueDoc = {
 };
 
 const MAX_LINES_PER_GROUP = 10;
+
+function clampHour(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = typeof v === "number" ? v : Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > 23) return null;
+  return n;
+}
+
+export function normalizeNotifySettings(raw: Partial<NotifySettings> | null | undefined): NotifySettings {
+  const minDropRaw = typeof raw?.minDropYen === "number" && Number.isFinite(raw.minDropYen) ? Math.floor(raw.minDropYen) : 0;
+  const minDropYen = Math.max(0, Math.min(1_000_000, minDropRaw));
+  const remindRaw =
+    typeof raw?.remindEndingHours === "number" && Number.isFinite(raw.remindEndingHours)
+      ? Math.floor(raw.remindEndingHours)
+      : 0;
+  const remindEndingHours = remindRaw === 6 || remindRaw === 24 ? remindRaw : 0;
+  const quietStartHour = clampHour(raw?.quietStartHour);
+  const quietEndHour = clampHour(raw?.quietEndHour);
+  return {
+    enabled: typeof raw?.enabled === "boolean" ? raw.enabled : true,
+    minDropYen,
+    remindEndingHours,
+    quietStartHour: quietStartHour != null && quietEndHour != null ? quietStartHour : null,
+    quietEndHour: quietStartHour != null && quietEndHour != null ? quietEndHour : null,
+    updatedAt: typeof raw?.updatedAt === "string" ? raw.updatedAt : "",
+  };
+}
+
+/** 現在時刻（JST）が通知オフ時間帯に入っているか判定する */
+export function isInQuietHours(
+  now: Date,
+  settings: Pick<NotifySettings, "quietStartHour" | "quietEndHour">,
+): boolean {
+  const { quietStartHour: start, quietEndHour: end } = settings;
+  if (start == null || end == null || start === end) return false;
+  const jstHour = (now.getUTCHours() + 9) % 24;
+  if (start < end) {
+    return jstHour >= start && jstHour < end;
+  }
+  // 日をまたぐ時間帯（例: 22時〜翌7時）
+  return jstHour >= start || jstHour < end;
+}
+
+function extractDropYen(ev: Extract<NotifyEvent, { kind: "drop" }>): number {
+  if (typeof ev.dropYen === "number" && Number.isFinite(ev.dropYen)) return ev.dropYen;
+  const m = ev.deltaText.replace(/,/g, "").match(/(\d+)/);
+  return m ? Number(m[1]) : 0;
+}
+
+/** ユーザーの通知条件（値下げしきい値・終了前リマインド有無）でイベントを絞り込む */
+export function filterEventsForSettings(
+  events: NotifyEvent[],
+  settings: Pick<NotifySettings, "minDropYen" | "remindEndingHours">,
+): NotifyEvent[] {
+  return events.filter((ev) => {
+    if (ev.kind === "drop") {
+      return extractDropYen(ev) >= settings.minDropYen;
+    }
+    if (ev.kind === "ending_soon") {
+      return settings.remindEndingHours > 0;
+    }
+    return true;
+  });
+}
 
 export function listingShortName(record: Pick<ArchiveRecord, "title">): string {
   const base = (record.title || "").replace(/\s+/g, " ").trim() || "出品";
@@ -85,11 +171,35 @@ export function detectEvents(before: ArchiveRecord, after: ArchiveRecord, nowIso
         fromPrice: priceDisplay(before),
         toPrice: priceDisplay(after),
         deltaText: `${drop.toLocaleString("ja-JP")}円値下げ`,
+        dropYen: drop,
         at: nowIso,
       },
     ];
   }
   return [];
+}
+
+/** お気に入り出品の終了時刻が指定時間以内に迫っている場合、終了前リマインドイベントを返す */
+export function detectEndingSoonEvent(
+  record: ArchiveRecord,
+  remindHours: number,
+  nowMs = Date.now(),
+): NotifyEvent | null {
+  if (!isFavoriteListing(record) || remindHours <= 0 || record.availability === "ended") return null;
+  if (!record.endTime) return null;
+  const endMs = Date.parse(record.endTime);
+  if (!Number.isFinite(endMs)) return null;
+  const remainingMs = endMs - nowMs;
+  if (remainingMs <= 0 || remainingMs > remindHours * 60 * 60 * 1000) return null;
+  const hoursLeft = Math.max(1, Math.ceil(remainingMs / (60 * 60 * 1000)));
+  return {
+    kind: "ending_soon",
+    listingId: record.id,
+    name: listingShortName(record),
+    price: priceDisplay(record),
+    endsAtLabel: record.endTimeLabel || `あと約${hoursLeft}時間`,
+    at: new Date(nowMs).toISOString(),
+  };
 }
 
 /** LINE通知の対象は、お気に入りに登録した出品だけ。価格の記録や掲載状況の更新とは別。 */
@@ -118,7 +228,10 @@ export function mergeEvents(existing: NotifyEvent[], incoming: NotifyEvent[]): N
     } else {
       byKey.set(key, ev);
     }
-    if (ev.kind === "ended") byKey.delete(`drop:${ev.listingId}`);
+    if (ev.kind === "ended") {
+      byKey.delete(`drop:${ev.listingId}`);
+      byKey.delete(`ending_soon:${ev.listingId}`);
+    }
   }
   return [...byKey.values()];
 }
@@ -136,6 +249,7 @@ export function digestText(events: NotifyEvent[], baseUrl: string, now = new Dat
   if (events.length === 0) return null;
   const { label } = jstDateParts(now);
   const drops = events.filter((e): e is Extract<NotifyEvent, { kind: "drop" }> => e.kind === "drop");
+  const endingSoon = events.filter((e): e is Extract<NotifyEvent, { kind: "ending_soon" }> => e.kind === "ending_soon");
   const ended = events.filter((e): e is Extract<NotifyEvent, { kind: "ended" }> => e.kind === "ended");
   const lines: string[] = [`おくからのお知らせ（${label}）`];
 
@@ -145,6 +259,14 @@ export function digestText(events: NotifyEvent[], baseUrl: string, now = new Dat
       lines.push(`・${ev.name}`, `　${ev.fromPrice} → ${ev.toPrice}（${ev.deltaText}）`);
     }
     if (drops.length > MAX_LINES_PER_GROUP) lines.push(`　ほか${drops.length - MAX_LINES_PER_GROUP}件`);
+  }
+
+  if (endingSoon.length > 0) {
+    lines.push("", `【まもなく終了】${endingSoon.length}件`);
+    for (const ev of endingSoon.slice(0, MAX_LINES_PER_GROUP)) {
+      lines.push(`・${ev.name}${ev.price ? `（${ev.price}）` : ""}`, `　終了目安: ${ev.endsAtLabel}`);
+    }
+    if (endingSoon.length > MAX_LINES_PER_GROUP) lines.push(`　ほか${endingSoon.length - MAX_LINES_PER_GROUP}件`);
   }
 
   if (ended.length > 0) {
@@ -193,6 +315,7 @@ export function buildHistoryEntry(
   sentAt: string,
 ): NotifyHistoryEntry {
   const drops = events.filter((e): e is Extract<NotifyEvent, { kind: "drop" }> => e.kind === "drop");
+  const endingSoon = events.filter((e): e is Extract<NotifyEvent, { kind: "ending_soon" }> => e.kind === "ending_soon");
   const ended = events.filter((e): e is Extract<NotifyEvent, { kind: "ended" }> => e.kind === "ended");
   const items: NotifyHistoryItem[] = [
     ...drops.map((ev) => ({
@@ -200,6 +323,12 @@ export function buildHistoryEntry(
       listingId: ev.listingId,
       name: ev.name,
       summary: `${ev.fromPrice} → ${ev.toPrice}（${ev.deltaText}）`,
+    })),
+    ...endingSoon.map((ev) => ({
+      kind: "ending_soon" as const,
+      listingId: ev.listingId,
+      name: ev.name,
+      summary: `まもなく終了（${ev.endsAtLabel}）`,
     })),
     ...ended.map((ev) => ({
       kind: "ended" as const,
@@ -214,6 +343,7 @@ export function buildHistoryEntry(
     status,
     dropCount: drops.length,
     endedCount: ended.length,
+    ...(endingSoon.length > 0 ? { endingSoonCount: endingSoon.length } : {}),
     items,
   };
 }
@@ -225,29 +355,63 @@ export function folderFromRecordPath(pathKey: string): string | null {
 }
 
 export async function getNotifySettings(folder: string): Promise<NotifySettings> {
-  const saved = await readAppJson<NotifySettings>(settingsKey(folder));
-  if (saved && typeof saved.enabled === "boolean") return saved;
-  return { enabled: true, updatedAt: "" };
+  const saved = await readAppJson<Partial<NotifySettings>>(settingsKey(folder));
+  return normalizeNotifySettings(saved);
 }
 
-export async function putNotifySettings(folder: string, enabled: boolean): Promise<NotifySettings> {
-  const next: NotifySettings = { enabled, updatedAt: new Date().toISOString() };
+export async function putNotifySettings(
+  folder: string,
+  patch: boolean | NotifySettingsPatch,
+): Promise<NotifySettings> {
+  const current = await getNotifySettings(folder);
+  const merged =
+    typeof patch === "boolean"
+      ? { ...current, enabled: patch }
+      : { ...current, ...patch };
+  const next = normalizeNotifySettings({
+    ...merged,
+    updatedAt: new Date().toISOString(),
+  });
   await writeAppJson(settingsKey(folder), next);
   return next;
 }
 
-export async function settingsForEmail(
-  accountKey: string,
-): Promise<{ enabled: boolean; lineLinked: boolean; history: NotifyHistoryEntry[] }> {
+export async function settingsForEmail(accountKey: string): Promise<{
+  enabled: boolean;
+  minDropYen: number;
+  remindEndingHours: number;
+  quietStartHour: number | null;
+  quietEndHour: number | null;
+  lineLinked: boolean;
+  history: NotifyHistoryEntry[];
+}> {
   const normalized = normalizeAccountKey(accountKey);
-  if (!normalized) return { enabled: false, lineLinked: false, history: [] };
+  if (!normalized) {
+    return {
+      enabled: false,
+      minDropYen: 0,
+      remindEndingHours: 0,
+      quietStartHour: null,
+      quietEndHour: null,
+      lineLinked: false,
+      history: [],
+    };
+  }
   const folder = userFolder(normalized);
   const [settings, lineUserId, history] = await Promise.all([
     getNotifySettings(folder),
     linkedLineUserId(normalized),
     getNotifyHistory(folder),
   ]);
-  return { enabled: settings.enabled, lineLinked: Boolean(lineUserId), history };
+  return {
+    enabled: settings.enabled,
+    minDropYen: settings.minDropYen,
+    remindEndingHours: settings.remindEndingHours,
+    quietStartHour: settings.quietStartHour,
+    quietEndHour: settings.quietEndHour,
+    lineLinked: Boolean(lineUserId),
+    history,
+  };
 }
 
 export async function queueEventsForPath(pathKey: string, events: NotifyEvent[], now = new Date()): Promise<void> {
@@ -284,6 +448,7 @@ export type DigestReport = {
   sent: number;
   skippedDisabled: number;
   skippedUnlinked: number;
+  skippedQuiet: number;
   failed: number;
 };
 
@@ -296,7 +461,7 @@ export async function sendDigests(opts: {
   const { dateKey } = jstDateParts(now);
   const push = opts.push ?? defaultLinePush;
   const [folders, recipients] = await Promise.all([listNotifyQueueFolders(), linkedRecipients()]);
-  const report: DigestReport = { sent: 0, skippedDisabled: 0, skippedUnlinked: 0, failed: 0 };
+  const report: DigestReport = { sent: 0, skippedDisabled: 0, skippedUnlinked: 0, skippedQuiet: 0, failed: 0 };
 
   for (const folder of folders) {
     const key = queueKey(folder, dateKey);
@@ -309,19 +474,25 @@ export async function sendDigests(opts: {
       report.skippedDisabled += 1;
       continue;
     }
+    if (isInQuietHours(now, settings)) {
+      // オフ時間帯中はキューを残し、次の巡回で送信する
+      report.skippedQuiet += 1;
+      continue;
+    }
     const lineUserId = recipients.get(folder);
     if (!lineUserId) {
       await deleteAppJson(key);
       report.skippedUnlinked += 1;
       continue;
     }
-    const text = digestText(doc.events, opts.baseUrl, now);
+    const filtered = filterEventsForSettings(doc.events, settings);
+    const text = digestText(filtered, opts.baseUrl, now);
     if (!text) {
       await deleteAppJson(key);
       continue;
     }
     const ok = await push(lineUserId, text);
-    const entry = buildHistoryEntry(doc.events, dateKey, ok ? "sent" : "failed", now.toISOString());
+    const entry = buildHistoryEntry(filtered, dateKey, ok ? "sent" : "failed", now.toISOString());
     await appendNotifyHistory(folder, entry).catch(() => undefined);
     if (ok) {
       await deleteAppJson(key);

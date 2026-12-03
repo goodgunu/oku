@@ -3,7 +3,9 @@ import { canonicalMetadata } from "@/components/json-ld";
 import { LibraryList } from "@/components/library-list";
 import { LineAddCard } from "@/components/line-add-card";
 import { LoginGate } from "@/components/login-gate";
+import { BookmarkletCard } from "@/components/bookmarklet-card";
 import { NotifySettingCard } from "@/components/notify-setting";
+import { WatchlistPanel } from "@/components/watchlist-panel";
 import { identity } from "@/lib/current-user";
 import { latestCheckedAt } from "@/lib/format";
 import { listRecords } from "@/lib/store";
@@ -31,6 +33,8 @@ export default async function HomePage() {
         checkedCount={checkedCount}
         totalCount={listings.length}
       />
+      <WatchlistPanel listings={listings} />
+      <BookmarkletCard />
       <div id="line-add-card" className="scroll-mt-4">
         <LineAddCard />
       </div>

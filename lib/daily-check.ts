@@ -1,4 +1,4 @@
-import { eventsToQueue, queueEventsForPath, sendDigests, type DigestReport } from "@/lib/notify";
+import { detectEndingSoonEvent, eventsToQueue, folderFromRecordPath, getNotifySettings, queueEventsForPath, sendDigests, type DigestReport, type NotifySettings } from "@/lib/notify";
 import { checkDue, priceHistoryAfter } from "@/lib/price-history";
 import { fetchListing } from "@/lib/sources";
 import { listAllStoredRecords, writeStoredRecord } from "@/lib/store";
@@ -88,6 +88,7 @@ export async function runDailyCheck(limit = DEFAULT_LIMIT, opts?: { baseUrl?: st
   let priceChanged = 0;
   let endedDetected = 0;
   let failed = 0;
+  const settingsCache = new Map<string, NotifySettings>();
 
   for (const item of due) {
     const before = item.record;
@@ -99,6 +100,16 @@ export async function runDailyCheck(limit = DEFAULT_LIMIT, opts?: { baseUrl?: st
       if ((after.priceHistory?.length ?? 0) > (before.priceHistory?.length ?? 0)) priceChanged += 1;
       if (before.availability !== "ended" && after.availability === "ended") endedDetected += 1;
       const events = eventsToQueue(before, after, nowIso);
+      const folder = folderFromRecordPath(item.pathKey);
+      if (folder && after.favorite && after.availability !== "ended" && after.endTime) {
+        let userSettings = settingsCache.get(folder);
+        if (!userSettings) {
+          userSettings = await getNotifySettings(folder);
+          settingsCache.set(folder, userSettings);
+        }
+        const endingSoon = detectEndingSoonEvent(after, userSettings.remindEndingHours, Date.parse(nowIso));
+        if (endingSoon) events.push(endingSoon);
+      }
       if (events.length > 0) await queueEventsForPath(item.pathKey, events);
     }
     await writeStoredRecord(item.pathKey, after);

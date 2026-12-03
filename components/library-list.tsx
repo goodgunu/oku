@@ -85,6 +85,18 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
   }, [initialListings]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const incoming = params.get("saveUrl")?.trim();
+    if (incoming && /^https?:\/\//i.test(incoming)) {
+      setShowAdd(true);
+      setAddUrl(incoming);
+      params.delete("saveUrl");
+      const next = params.toString();
+      window.history.replaceState({}, "", next ? `/?${next}` : "/");
+    }
+  }, []);
+
+  useEffect(() => {
     const savedCompare = readCompare();
     setCompareIds(savedCompare);
     if (savedCompare.length > 0) {

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
-import { jaJP } from "@clerk/localizations";
 import { AuthNotice } from "@/components/auth-notice";
 import { SiteHeader } from "@/components/site-header";
 import { clerkEnabled } from "@/lib/account";
@@ -68,7 +67,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <MotionBoot />
         {enabled ? (
           <ClerkProvider
-            localization={jaJP}
             signInUrl="/"
             signUpUrl="/"
             signInForceRedirectUrl="/"

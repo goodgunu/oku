@@ -10,7 +10,8 @@ import { DEFAULT_SORT, SORT_PRESETS, presetIdOf, sortListings, type SortState } 
 import { LibraryPager } from "@/components/library-pager";
 import { CheckMark, Collapse, NAV_FORWARD, SharedElement, Stagger, useFlipList, vtName } from "@/lib/motion";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, parsePageSize, type PageSize } from "@/lib/library-page";
-import { endedPriceHeading, formatRemainingTime } from "@/lib/format";
+import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
+import { InstallGuide } from "@/components/install-guide";
 import { priceChange } from "@/lib/price-history";
 import { sourceLabel } from "@/lib/source-labels";
 import type { ArchiveRecord } from "@/lib/types";
@@ -525,6 +526,9 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                 const change = priceChange(item);
                 const compared = compareIds.includes(item.id);
                 const remaining = item.availability === "live" ? formatRemainingTime(item.endTime, now) : null;
+                const elapsed = formatElapsedDays(item.postedAt, item.savedAt, now);
+                const endedDate = item.availability === "ended" ? formatEndedDate(item) : null;
+                const displayPrice = item.availability === "ended" ? item.finalPriceLabel || item.priceLabel : item.priceLabel;
                 return (
                   <li
                     key={item.id}
@@ -571,6 +575,14 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                               {remaining.label}
                             </span>
                           )}
+                          {elapsed && (
+                            <span
+                              className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-700"
+                              title={elapsed.basis === "posted" ? "元ページの掲載開始日からの日数" : "おくに保存した日からの日数"}
+                            >
+                              {elapsed.label}
+                            </span>
+                          )}
                           {change && (
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -585,20 +597,25 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                           )}
                         </div>
                         <p className="line-clamp-2 break-words text-sm font-bold leading-snug text-ink">{item.title}</p>
-                        {item.priceLabel && item.priceLabel !== "—" ? (
-                          <p className="mt-1.5 text-base font-extrabold tabular-nums text-ink">
+                        {displayPrice && displayPrice !== "—" ? (
+                          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-base font-extrabold tabular-nums text-ink">
                             {item.availability === "ended" ? (
-                              <span className="mr-1.5 text-[11px] font-bold text-muted">{endedPriceHeading(item)}</span>
+                              <span className="text-[11px] font-bold text-ended">{endedPriceHeading(item)}</span>
                             ) : null}
-                            {item.priceLabel}
+                            <span>{displayPrice}</span>
+                            {item.availability === "ended" && endedDate ? (
+                              <span className="text-xs font-bold text-muted">終了日 {endedDate}</span>
+                            ) : null}
                             {item.bidCount != null ? (
-                              <span className="ml-2 text-xs font-medium text-muted">入札 {item.bidCount}件</span>
+                              <span className="text-xs font-medium text-muted">入札 {item.bidCount}件</span>
                             ) : null}
                           </p>
+                        ) : item.availability === "ended" && endedDate ? (
+                          <p className="mt-1.5 text-xs font-bold text-muted">終了日 {endedDate}</p>
                         ) : null}
                         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted">
-                          {item.endTimeLabel && (
-                            <span>{item.availability === "ended" ? "終了日" : "終了"} {item.endTimeLabel}</span>
+                          {item.availability !== "ended" && item.endTimeLabel && (
+                            <span>終了 {item.endTimeLabel}</span>
                           )}
                           {item.condition && <span>状態: {item.condition}</span>}
                           {item.shipping && <span>{item.shipping}</span>}
@@ -659,6 +676,9 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
           )}
         </>
       )}
+
+      {/* ホーム画面に追加する案内（ログイン後・折りたたみ＆非表示可） */}
+      <InstallGuide variant="compact" />
 
       {/* 下部固定の比較バー */}
       {(compareIds.length > 0 || compareMode) && (

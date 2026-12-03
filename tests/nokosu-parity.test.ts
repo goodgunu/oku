@@ -5,7 +5,8 @@ import { messageFromClerkXError, X_ALREADY_USED_MESSAGE } from "../lib/clerk-x-e
 import { resolveClerkAccountKey } from "../lib/current-user";
 import { COMPARE_ROWS, bestIds } from "../lib/compare-rows";
 import { matchesQuery, sourceCounts } from "../lib/library-filter";
-import { endedPriceHeading, formatRemainingTime } from "../lib/format";
+import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingTime } from "../lib/format";
+import { applyRefreshResult } from "../lib/daily-check";
 import { sortListings } from "../lib/library-sort";
 import { digestText } from "../lib/notify";
 import { priceHistoryAfter, priceChange } from "../lib/price-history";
@@ -192,4 +193,50 @@ test("changed-desc sort puts price-changed and ended items first", () => {
     ordered.map((x) => x.id),
     ["ended", "dropped", "unchanged"],
   );
+});
+
+test("formatElapsedDays distinguishes postedAt vs savedAt and formatEndedDate falls back to endedAt", () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  const fromPosted = formatElapsedDays("2026-11-30T10:00:00Z", "2026-12-02T10:00:00Z", now);
+  assert.deepEqual(fromPosted, { label: "掲載から3日", basis: "posted" });
+
+  const fromSaved = formatElapsedDays(undefined, "2026-12-01T10:00:00Z", now);
+  assert.deepEqual(fromSaved, { label: "保存から2日", basis: "saved" });
+
+  assert.equal(formatEndedDate({ endTimeLabel: "12月2日 21:00" }), "12月2日 21:00");
+  assert.equal(formatEndedDate({ endedAt: "2026-12-03T01:00:00Z" }), "12/3");
+});
+
+test("applyRefreshResult records finalPrice and endedAt automatically when ended", () => {
+  const before = sampleRecord({ availability: "live", priceYen: 86000, priceLabel: "86,000円", endTime: "", endTimeLabel: "" });
+  const after = applyRefreshResult(
+    before,
+    {
+      id: before.id,
+      source: "yahoo-auction",
+      priceKind: "current_bid",
+      detailLevel: "full",
+      sourceUrl: before.sourceUrl,
+      title: before.title,
+      priceYen: 91000,
+      priceLabel: "91,000円",
+      bidCount: 5,
+      seller: "seller",
+      sellerId: "seller1",
+      endTime: "2026-12-03T05:00:00Z",
+      endTimeLabel: "12月3日 14:00",
+      condition: "",
+      prefecture: "",
+      shipping: "",
+      description: "",
+      buyNowYen: null,
+      photos: [],
+      availability: "ended",
+    },
+    "2026-12-03T06:00:00Z",
+  );
+  assert.equal(after.availability, "ended");
+  assert.equal(after.finalPriceYen, 91000);
+  assert.equal(after.finalPriceLabel, "91,000円");
+  assert.equal(after.endedAt, "2026-12-03T05:00:00Z");
 });

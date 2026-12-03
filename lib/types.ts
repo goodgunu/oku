@@ -70,6 +70,11 @@ export type ArchiveRecord = {
   sellerId: string;
   endTime: string;
   endTimeLabel: string;
+  /** 終了を検知または記録した日時（ISO） */
+  endedAt?: string;
+  /** 終了時点の最終価格（落札価格など） */
+  finalPriceYen?: number | null;
+  finalPriceLabel?: string;
   condition: string;
   prefecture: string;
   shipping: string;

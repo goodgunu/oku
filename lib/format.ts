@@ -44,3 +44,46 @@ export function endedPriceHeading(item: { source?: string; bidCount?: number | n
   }
   return "最終価格";
 }
+
+export type ElapsedDays = {
+  label: string;
+  /** posted: 元ページの掲載開始日から / saved: おくに保存した日から */
+  basis: "posted" | "saved";
+};
+
+/** 掲載開始日または保存日からの経過日数を返す（掲載開始日が無いときは「保存から○日」で区別） */
+export function formatElapsedDays(
+  postedAt: string | null | undefined,
+  savedAt: string | null | undefined,
+  nowMs: number,
+): ElapsedDays | null {
+  const fromPosted = postedAt ? Date.parse(postedAt) : Number.NaN;
+  if (!Number.isNaN(fromPosted)) {
+    const days = Math.max(0, Math.floor((nowMs - fromPosted) / 86_400_000));
+    return { label: `掲載から${days}日`, basis: "posted" };
+  }
+  const fromSaved = savedAt ? Date.parse(savedAt) : Number.NaN;
+  if (!Number.isNaN(fromSaved)) {
+    const days = Math.max(0, Math.floor((nowMs - fromSaved) / 86_400_000));
+    return { label: `保存から${days}日`, basis: "saved" };
+  }
+  return null;
+}
+
+/** 終了した出品の終了日表示（endTimeLabel が無ければ endedAt / endTime を日本語日付で整形） */
+export function formatEndedDate(item: {
+  endTimeLabel?: string | null;
+  endedAt?: string | null;
+  endTime?: string | null;
+}): string | null {
+  if (item.endTimeLabel && item.endTimeLabel.trim()) return item.endTimeLabel.trim();
+  const raw = item.endedAt || item.endTime;
+  if (!raw) return null;
+  const ms = Date.parse(raw);
+  if (Number.isNaN(ms)) return null;
+  return new Date(ms).toLocaleDateString("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    month: "numeric",
+    day: "numeric",
+  });
+}

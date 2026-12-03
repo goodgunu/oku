@@ -12,7 +12,7 @@ import { SpecChip } from "@/components/spec-chip";
 import { formatYen } from "@/lib/format";
 import { AnimatedPrice, CheckMark, useInView, usePop, vtName } from "@/lib/motion";
 import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
-import { endedPriceHeading } from "@/lib/format";
+import { endedPriceHeading, formatElapsedDays, formatEndedDate } from "@/lib/format";
 import { priceChange } from "@/lib/price-history";
 import { sourceLabel } from "@/lib/source-labels";
 import { MERCARI_NOTE } from "@/lib/sources/mercari";
@@ -44,6 +44,11 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
         : { label: "不明", className: "bg-border text-muted" };
 
   const change = priceChange(listing);
+  const [now] = useState(() => Date.now());
+  const elapsed = formatElapsedDays(listing.postedAt, listing.savedAt, now);
+  const endedDate = listing.availability === "ended" ? formatEndedDate(listing) : null;
+  const effectivePriceYen = listing.availability === "ended" ? listing.finalPriceYen ?? listing.priceYen : listing.priceYen;
+  const effectivePriceLabel = listing.availability === "ended" ? listing.finalPriceLabel || listing.priceLabel : listing.priceLabel;
   const photos = listing.photos.map((photo, index) => ({
     url: photo.key ? `/api/photo/${listing.id}/${index}` : photo.url,
     src: photo.key ? `/api/photo/${listing.id}/${index}` : photo.url,
@@ -292,24 +297,35 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
           <span className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-bold text-ink/70">
             {sourceLabel(listing.source)}
           </span>
+          {elapsed && (
+            <span
+              className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-700"
+              title={elapsed.basis === "posted" ? "元ページの掲載開始日からの日数" : "おくに保存した日からの日数"}
+            >
+              {elapsed.label}
+            </span>
+          )}
           <span className="text-muted">{listing.id}</span>
         </div>
 
         <h1 className="text-[19px] font-bold leading-snug break-words text-ink sm:text-2xl">{listing.title}</h1>
 
-        {listing.priceLabel && listing.priceLabel !== "—" ? (
-          <p className="flex items-baseline gap-1.5 leading-none">
-            <span className="text-xs font-bold text-muted">
+        {effectivePriceLabel && effectivePriceLabel !== "—" ? (
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 leading-none">
+            <span className={`text-xs font-bold ${listing.availability === "ended" ? "text-ended" : "text-muted"}`}>
               {listing.availability === "ended" ? endedPriceHeading(listing) : listing.priceKind === "current_bid" ? "現在価格" : "価格"}
             </span>
             <span className="text-[26px] font-extrabold tabular-nums text-ink sm:text-3xl">
-              {listing.priceYen != null ? (
-                <AnimatedPrice value={listing.priceYen} format={(n) => formatYen(Math.round(n))} />
+              {effectivePriceYen != null ? (
+                <AnimatedPrice value={effectivePriceYen} format={(n) => formatYen(Math.round(n))} />
               ) : (
-                listing.priceLabel
+                effectivePriceLabel
               )}
             </span>
-          </p>
+            {listing.availability === "ended" && endedDate ? (
+              <span className="text-xs font-bold text-muted">終了日 {endedDate}</span>
+            ) : null}
+          </div>
         ) : null}
 
         {chips.length > 0 && (

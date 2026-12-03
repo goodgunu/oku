@@ -2,9 +2,46 @@ import { eventsToQueue, queueEventsForPath, sendDigests, type DigestReport } fro
 import { checkDue, priceHistoryAfter } from "@/lib/price-history";
 import { fetchListing } from "@/lib/sources";
 import { listAllStoredRecords, writeStoredRecord } from "@/lib/store";
-import type { ArchiveRecord } from "@/lib/types";
+import type { ArchiveRecord, ParsedListing } from "@/lib/types";
 
 const DEFAULT_LIMIT = 20;
+
+
+/** 取得した最新情報を取り込み、終了を検知したときは最終（落札）価格と終了日時を自動記録する */
+export function applyRefreshResult(
+  record: ArchiveRecord,
+  listing: ParsedListing,
+  nowIso: string,
+): ArchiveRecord {
+  const priceLabel = listing.priceLabel && listing.priceLabel !== "—" ? listing.priceLabel : record.priceLabel;
+  const priceYen = listing.priceYen ?? record.priceYen;
+  const priceHistory = priceHistoryAfter(record, priceLabel, priceYen, nowIso);
+  const isEnded = listing.availability === "ended";
+  const endedAt = isEnded ? record.endedAt || listing.endTime || record.endTime || nowIso : record.endedAt;
+  const finalPriceYen = isEnded ? priceYen ?? record.finalPriceYen ?? null : record.finalPriceYen;
+  const finalPriceLabel = isEnded
+    ? priceLabel && priceLabel !== "—"
+      ? priceLabel
+      : record.finalPriceLabel || record.priceLabel
+    : record.finalPriceLabel;
+  return {
+    ...record,
+    updatedAt: nowIso,
+    lastCheckedAt: nowIso,
+    checkAttemptAt: nowIso,
+    availability: listing.availability,
+    priceLabel,
+    priceYen,
+    priceHistory,
+    bidCount: listing.bidCount ?? record.bidCount,
+    buyNowYen: listing.buyNowYen ?? record.buyNowYen,
+    endTime: listing.endTime || record.endTime,
+    endTimeLabel: listing.endTimeLabel || record.endTimeLabel,
+    ...(endedAt ? { endedAt } : {}),
+    ...(finalPriceYen !== undefined ? { finalPriceYen } : {}),
+    ...(finalPriceLabel ? { finalPriceLabel } : {}),
+  };
+}
 
 export async function refreshStoredListing(record: ArchiveRecord, nowIso = new Date().toISOString()): Promise<ArchiveRecord> {
   if (!record.sourceUrl || !/^https?:\/\//i.test(record.sourceUrl)) {
@@ -18,24 +55,7 @@ export async function refreshStoredListing(record: ArchiveRecord, nowIso = new D
         checkAttemptAt: nowIso,
       };
     }
-    const listing = parsed.listing;
-    const priceLabel = listing.priceLabel && listing.priceLabel !== "—" ? listing.priceLabel : record.priceLabel;
-    const priceYen = listing.priceYen ?? record.priceYen;
-    const priceHistory = priceHistoryAfter(record, priceLabel, priceYen, nowIso);
-    return {
-      ...record,
-      updatedAt: nowIso,
-      lastCheckedAt: nowIso,
-      checkAttemptAt: nowIso,
-      availability: listing.availability,
-      priceLabel,
-      priceYen,
-      priceHistory,
-      bidCount: listing.bidCount ?? record.bidCount,
-      buyNowYen: listing.buyNowYen ?? record.buyNowYen,
-      endTime: listing.endTime || record.endTime,
-      endTimeLabel: listing.endTimeLabel || record.endTimeLabel,
-    };
+    return applyRefreshResult(record, parsed.listing, nowIso);
   } catch {
     return {
       ...record,

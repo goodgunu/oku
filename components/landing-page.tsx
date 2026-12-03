@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Camera, History, JapaneseYen, NotebookPen, Store } from "lucide-react";
+import { InstallGuide } from "@/components/install-guide";
 import { LandingLineFlow } from "@/components/landing-line-flow";
 import { MockHeroCard, MockList, PromoPriceDemo, SAMPLE_ACTIVE, SamplePhoto } from "@/components/landing-mocks";
 import { LoginOptions } from "@/components/login-options";
@@ -372,6 +373,9 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* ホーム画面に追加する案内（iPhone / Android） */}
+      <InstallGuide variant="section" />
+
       {/* 料金・保存上限・保存期間 */}
       <section className="rounded-3xl border border-border bg-white px-4 py-6 sm:px-7">
         <div className="mx-auto max-w-6xl">
@@ -396,7 +400,12 @@ export function LandingPage() {
       {/* よくある質問 */}
       <section id="faq" className="rounded-3xl border border-border bg-white px-4 py-6 sm:px-7">
         <div className="mx-auto max-w-6xl">
-          <h2 className="text-base font-bold text-ink">よくある質問</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-bold text-ink">よくある質問</h2>
+            <Link href="/faq" className="text-xs font-bold text-ink underline decoration-[#ffdc00] decoration-2 underline-offset-2">
+              料金・保存期間・FAQのくわしいページ →
+            </Link>
+          </div>
           <div className="mt-3 divide-y divide-border rounded-2xl border border-border bg-[#FAF7F2]">
             <details className="group px-4 py-3">
               <summary className="cursor-pointer list-none text-sm font-bold text-ink">
@@ -452,7 +461,8 @@ export function LandingPage() {
             <p className="text-xs font-medium text-black/80">気になる出品を、いつでも見返せる場所。</p>
             <span className="flex-1" />
             <nav className="-mx-2 flex flex-wrap" aria-label="規約">
-              <Link href="/privacy" className="inline-flex min-h-11 items-center px-2 text-sm font-bold underline underline-offset-4">
+              <Link href="/faq" className="hover:underline">よくある質問・料金</Link>
+            <Link href="/privacy" className="inline-flex min-h-11 items-center px-2 text-sm font-bold underline underline-offset-4">
                 プライバシーポリシー
               </Link>
               <Link href="/terms" className="inline-flex min-h-11 items-center px-2 text-sm font-bold underline underline-offset-4">

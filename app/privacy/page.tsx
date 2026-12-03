@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { canonicalMetadata } from "@/components/json-ld";
 import { LegalPage, Section } from "@/components/legal-page";
 import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "プライバシーポリシー" };
+export const metadata: Metadata = {
+  title: "プライバシーポリシー",
+  ...canonicalMetadata("/privacy"),
+};
 
 export default function PrivacyPage() {
   return (
@@ -12,7 +16,7 @@ export default function PrivacyPage() {
       </p>
       <Section title="1. 取得する情報">
         <ul className="list-disc space-y-1 pl-5">
-          <li>ログインに使う情報: LINE・Google・X の各アカウントの識別子（ID）、メールアドレス（メールでログインした場合、または取得できた場合）。</li>
+          <li>ログインに使う情報: LINE・Google・Yahoo! JAPAN ID・X の各アカウントの識別子（ID）、メールアドレス（メールでログインした場合、または取得できた場合）。</li>
           <li>LINE の公式アカウント「おく」をご利用の場合: LINE のユーザー識別子と、送っていただいたメッセージ（出品ページのURL）。</li>
           <li>ご自身で保存した情報: 出品の情報（タイトル、価格、即決価格、送料、状態、カテゴリ、終了日時、出品者名、発送元の地域、説明文など）、写真、価格の記録、メモ、検討状況。</li>
           <li>設定: LINE でのお知らせの設定。</li>
@@ -41,7 +45,7 @@ export default function PrivacyPage() {
           <li>Vercel: 本サービスの動作（ホスティング）と、毎朝の自動確認。</li>
           <li>Clerk: Google・X・メールでのログインの管理。</li>
           <li>LINE: LINE ログインと、公式アカウントでのやり取り・お知らせ。</li>
-          <li>Yahoo! JAPAN: Yahoo! JAPAN ID でのログイン（提供を開始した場合）。</li>
+          <li>Yahoo! JAPAN: Yahoo! JAPAN ID でのログイン。</li>
         </ul>
         <p>これらの事業者は、日本国外にサーバーを置いている場合があります。各事業者のプライバシーポリシーも、あわせてご確認ください。</p>
       </Section>

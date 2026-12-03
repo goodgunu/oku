@@ -396,7 +396,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                 公式LINE「おく」（@916kdopz）を友だち追加して、出品ページの共有ボタンから送ると自動で保存されます。
               </p>
               <a
-                href="https://line.me/R/ti/p/%40916kdopz"
+                href="https://line.me/R/ti/p/@916kdopz"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-2 inline-flex h-8 items-center rounded-full bg-[#06C755] px-3 text-xs font-bold text-white hover:opacity-95"

@@ -2,7 +2,7 @@
 // basicId は公開情報。LINE_BASIC_ID（または Messaging API の bot/info）から取得し、
 // 取れなければ NEXT_PUBLIC_LINE_ADD_URL を使う。
 export async function getLineAddUrl(): Promise<string | null> {
-  const fallback = process.env.NEXT_PUBLIC_LINE_ADD_URL || "https://line.me/R/ti/p/%40916kdopz";
+  const fallback = process.env.NEXT_PUBLIC_LINE_ADD_URL || "https://line.me/R/ti/p/@916kdopz";
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
   if (!token) return fallback;
   try {

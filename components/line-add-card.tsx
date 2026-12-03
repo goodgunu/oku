@@ -1,7 +1,7 @@
 import { getLineAddUrl } from "@/lib/line-add";
 
 export async function LineAddCard() {
-  const url = (await getLineAddUrl()) || "https://line.me/R/ti/p/%40916kdopz";
+  const url = (await getLineAddUrl()) || "https://line.me/R/ti/p/@916kdopz";
   const id = decodeURIComponent(url.split("/ti/p/")[1] ?? "@916kdopz");
   return (
     <section className="rounded-2xl border border-[#ffdc00] bg-[#fff8d6] p-3">

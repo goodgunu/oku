@@ -67,10 +67,12 @@ const PHOTO_BG = "#C5C3BE";
 
 export function SamplePhoto({
   src = SAMPLE_ACTIVE.photo,
+  alt = "保存した出品の見本写真",
   className = "",
   priority = false,
 }: {
   src?: string;
+  alt?: string;
   className?: string;
   /** ファーストビューの見本など、最初の描画から読み込みを始めたい時 */
   priority?: boolean;
@@ -80,7 +82,7 @@ export function SamplePhoto({
   return (
     <Image
       src={src}
-      alt=""
+      alt={alt}
       fill
       sizes="(max-width: 640px) 100vw, 420px"
       priority={priority}

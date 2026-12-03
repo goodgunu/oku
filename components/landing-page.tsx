@@ -14,7 +14,7 @@ import { guardOnceClick } from "@/lib/once-click";
 
 const YELLOW = "#ffdc00";
 const LINE_ACCOUNT_ID = "@916kdopz";
-const LINE_FRIEND_URL = "https://line.me/R/ti/p/%40916kdopz";
+const LINE_FRIEND_URL = "https://line.me/R/ti/p/@916kdopz";
 
 const kept = [
   ["写真", "出品写真を手元に残す", Camera],

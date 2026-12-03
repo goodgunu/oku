@@ -1,16 +1,47 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { JsonLd, buildFaqJsonLd, canonicalMetadata } from "@/components/json-ld";
 import { LegalPage, Section } from "@/components/legal-page";
 import { CONTACT_EMAIL } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "よくある質問・料金と保存期間",
   description: "おくの料金、保存件数・保存期間、対応するURL、通知の止め方、退会・データ削除、写真の扱いについて。",
+  ...canonicalMetadata("/faq"),
 };
+
+const FAQ_JSON_LD_ITEMS = [
+  {
+    question: "料金はかかりますか？",
+    answer: "無料です。現在、有料プランや課金機能はありません。LINE連携・保存・毎朝のチェックまで無料で使えます。",
+  },
+  {
+    question: "保存できる件数に上限はありますか？",
+    answer: "出品件数の上限は設けていません。写真は1出品あたり最大20枚（1枚10MBまで、メルカリは最大10枚）、価格履歴は直近90件まで記録します。",
+  },
+  {
+    question: "保存期間はどのくらいですか？",
+    answer: "自動削除の期限は設けていません。元の出品が終わったり消えたりしても、ご自身で削除するまで残ります。",
+  },
+  {
+    question: "どのサイトのURLに対応していますか？",
+    answer: "ヤフオク！、メルカリ、Yahoo!フリマ（PayPayフリマ）、ジモティーの4サイトの出品ページURLに対応しています。",
+  },
+  {
+    question: "LINE通知を止めることはできますか？",
+    answer: "特定の出品だけ止めたい場合はお気に入り（♥）を外してください。まとめて止めたい場合はLINE公式アカウントの通知オフまたはブロックで止められます。",
+  },
+  {
+    question: "退会やデータ削除はどうすればよいですか？",
+    answer: "出品ごとの削除は一覧・詳細ページの「消す」からすぐに行えます。アカウント全体の削除をご希望の場合はお問い合わせメールまでご連絡ください。",
+  },
+] as const;
 
 export default function FaqPage() {
   return (
-    <LegalPage title="よくある質問・料金と保存期間">
+    <>
+      <JsonLd data={buildFaqJsonLd(FAQ_JSON_LD_ITEMS, { url: "https://oku-bice.vercel.app/faq" })} />
+      <LegalPage title="よくある質問・料金と保存期間">
       <p>
         「おく」の料金や保存の仕組み、よくいただく質問を現行の仕様どおりにまとめています。
       </p>
@@ -103,6 +134,7 @@ export default function FaqPage() {
           </li>
         </ul>
       </Section>
-    </LegalPage>
+      </LegalPage>
+    </>
   );
 }

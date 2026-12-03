@@ -21,7 +21,7 @@ export function OkuIcon({ size = 40, badge = true, ring = false }: { size?: numb
     <span className="relative inline-block shrink-0" style={{ width: size, height: size }}>
       <Image
         src="/icon.png"
-        alt=""
+        alt="出品ページの見本写真"
         width={size * 2}
         height={size * 2}
         className="size-full rounded-full object-cover"

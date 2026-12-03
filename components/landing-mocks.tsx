@@ -1,5 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Image from "next/image";
-import { ArrowDown } from "lucide-react";
+import { useInView, useReducedMotion } from "@/lib/motion";
 
 const YELLOW = "#ffdc00";
 const YELLOW_ACCENT = "#92400E";
@@ -135,28 +138,175 @@ export function MiniCard({ ended, sample = SAMPLE_ACTIVE }: { ended: boolean; sa
   );
 }
 
-// ヤフオクとメルカリの出品中を並べ、終わっても残ることも見せる
+// 1枚のカードが「出品中 → 終了」に切り替わっても、写真とメモがそのまま残る様子をクロスフェードで見せる
 export function MockList() {
+  const reduced = useReducedMotion();
+  const [ref, inView] = useInView<HTMLDivElement>({ once: true, threshold: 0.35 });
+  const [ended, setEnded] = useState(false);
+  const [manual, setManual] = useState(false);
+
+  useEffect(() => {
+    if (manual) return;
+    if (reduced) {
+      setEnded(true);
+      return;
+    }
+    if (!inView) return;
+    const t = window.setTimeout(() => setEnded(true), 850);
+    return () => window.clearTimeout(t);
+  }, [inView, reduced, manual]);
+
   return (
-    <div role="img" aria-label="ヤフオクとメルカリの出品中の商品と、終了しても残る商品（サンプル）" className="mt-4 min-w-0 w-full">
-      <div className="flex flex-col gap-2">
-        <MiniCard ended={false} sample={SAMPLE_ACTIVE} />
-        <MiniCard ended={false} sample={SAMPLE_MERCARI} />
-      </div>
-      <div className="flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-bold" style={{ color: "#78350F" }}>
-        <ArrowDown className="size-3.5" aria-hidden />
-        落札・掲載終了
-      </div>
-      <MiniCard ended sample={SAMPLE_ACTIVE} />
-      <p
-        className="mt-2 rounded-xl px-3 py-2 text-center text-[12px] leading-5 font-bold"
-        style={{ background: "#FFFFFF", color: "#1C1917", border: "1px solid #E5C200" }}
-      >
-        <span style={{ color: YELLOW_ACCENT }}>写真もメモも残ります</span>
-        <span className="block text-[10px] font-normal" style={{ color: "#6B6560" }}>
-          メモ「{SAMPLE_ACTIVE.memo}」もそのまま
+    <div ref={ref} className="mt-4 min-w-0 w-full">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <div
+          className="inline-flex rounded-full border border-border bg-white p-0.5 text-[11px] font-bold"
+          role="group"
+          aria-label="表示の切り替え"
+        >
+          <button
+            type="button"
+            aria-pressed={!ended}
+            onClick={() => {
+              setManual(true);
+              setEnded(false);
+            }}
+            className={`rounded-full px-3 py-1 transition-colors ${
+              !ended ? "bg-[#ffdc00] text-black" : "text-muted hover:text-ink"
+            }`}
+          >
+            出品中
+          </button>
+          <button
+            type="button"
+            aria-pressed={ended}
+            onClick={() => {
+              setManual(true);
+              setEnded(true);
+            }}
+            className={`rounded-full px-3 py-1 transition-colors ${
+              ended ? "bg-ink text-white" : "text-muted hover:text-ink"
+            }`}
+          >
+            終了後
+          </button>
+        </div>
+        <span className="text-[11px] font-bold text-muted">
+          {ended ? "出品が終わっても残る" : "保存したときの表示"}
         </span>
-      </p>
+      </div>
+
+      <div className="min-w-0 overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
+        <div className="flex min-w-0">
+          <div
+            className={`relative w-[38%] shrink-0 self-stretch overflow-hidden transition-opacity duration-300 ${
+              ended ? "opacity-85" : "opacity-100"
+            }`}
+            style={{ background: PHOTO_BG }}
+          >
+            <SamplePhoto src={SAMPLE_ACTIVE.photo} />
+            <span
+              className={`absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-bold text-white transition-opacity duration-300 ${
+                ended ? "bg-ended" : "bg-live"
+              }`}
+            >
+              {ended ? "終了" : "出品中"}
+            </span>
+          </div>
+          <div className="min-w-0 flex-1 border-l-2 p-3" style={{ borderColor: YELLOW }}>
+            <p className="text-[10px] font-medium" style={{ color: "#666666" }}>{SAMPLE_ACTIVE.category}</p>
+            <p className="line-clamp-2 break-words text-[13px] leading-snug font-bold text-ink">
+              {SAMPLE_ACTIVE.titleShort}
+            </p>
+            <div key={ended ? "ended" : "live"} className="motion-crossfade mt-1.5 flex flex-wrap items-baseline gap-x-1.5 leading-none">
+              <span className="text-[10px] font-bold text-muted">
+                {ended ? "落札価格" : SAMPLE_ACTIVE.priceLabel}
+              </span>
+              <span className="text-[19px] font-extrabold tabular-nums text-ink">
+                {SAMPLE_ACTIVE.priceNumber}
+                <span className="ml-0.5 text-[11px] font-bold text-ink">円</span>
+              </span>
+            </div>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[11px]">
+              <Badge sample={SAMPLE_ACTIVE} />
+              <span className="text-muted">入札 {SAMPLE_ACTIVE.bids}</span>
+            </p>
+          </div>
+        </div>
+        <div
+          className={`border-t px-3 py-2 text-[11px] leading-5 transition-colors duration-300 ${
+            ended ? "border-[#E5C200] bg-[#FFF8D6]/70" : "border-border bg-[#FAF7F2]"
+          }`}
+        >
+          <span className="font-bold" style={{ color: YELLOW_ACCENT }}>
+            {ended ? "写真もメモもそのまま残ります" : "自分のメモ"}
+          </span>
+          <span className="block text-[10px] text-muted">「{SAMPLE_ACTIVE.memo}」</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 通知例カード内の価格（表示時に旧価格 86,000円 → 新価格 81,000円 へクロスフェード）
+export function PromoPriceDemo() {
+  const reduced = useReducedMotion();
+  const [ref, inView] = useInView<HTMLDivElement>({ once: true, threshold: 0.35 });
+  const [dropped, setDropped] = useState(false);
+
+  useEffect(() => {
+    if (reduced) {
+      setDropped(true);
+      return;
+    }
+    if (!inView) return;
+    const t = window.setTimeout(() => setDropped(true), 600);
+    return () => window.clearTimeout(t);
+  }, [inView, reduced]);
+
+  return (
+    <div ref={ref} className="mt-2">
+      <div className="flex min-h-[2.1rem] flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="text-[11px] font-bold" style={{ color: "#6B6560" }}>
+          {SAMPLE_ACTIVE.priceLabel}
+        </span>
+        {dropped ? (
+          <span key="after" className="motion-crossfade inline-flex flex-wrap items-baseline gap-x-2">
+            <span
+              className="text-base font-bold tabular-nums line-through decoration-2"
+              style={{ color: "#57534E" }}
+            >
+              {SAMPLE_ACTIVE.previousPrice}
+            </span>
+            <span className="text-lg font-bold" style={{ color: "#B45309" }} aria-hidden>
+              →
+            </span>
+            <span className="text-[1.75rem] leading-none font-extrabold tabular-nums text-ink">
+              {SAMPLE_ACTIVE.priceNumber}
+              <span className="text-sm font-bold text-ink">円</span>
+            </span>
+          </span>
+        ) : (
+          <span key="before" className="text-[1.75rem] leading-none font-extrabold tabular-nums text-ink">
+            86,000<span className="text-sm font-bold text-ink">円</span>
+          </span>
+        )}
+      </div>
+      <div className="mt-3 min-h-[1.85rem]">
+        {dropped ? (
+          <p
+            key="badge"
+            className="motion-pop-once inline-flex items-center rounded-full px-3 py-1 text-sm font-bold"
+            style={{ background: "#E7F6EC", color: "#046C30" }}
+          >
+            ↓ {SAMPLE_ACTIVE.dropLabel}
+          </p>
+        ) : (
+          <p className="inline-flex items-center rounded-full bg-stone-100 px-3 py-1 text-xs font-bold text-muted">
+            保存時の価格
+          </p>
+        )}
+      </div>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Camera, History, JapaneseYen, NotebookPen, Store } from "lucide-react";
 import { LandingLineFlow } from "@/components/landing-line-flow";
-import { MockHeroCard, MockList, SAMPLE_ACTIVE, SamplePhoto } from "@/components/landing-mocks";
+import { MockHeroCard, MockList, PromoPriceDemo, SAMPLE_ACTIVE, SamplePhoto } from "@/components/landing-mocks";
 import { LoginOptions } from "@/components/login-options";
 import { Wordmark } from "@/components/wordmark";
 import { Reveal, Stagger } from "@/lib/motion";
@@ -262,27 +262,7 @@ export function LandingPage() {
               <p className="mt-0.5 text-[16px] leading-snug font-bold text-ink">
                 {SAMPLE_ACTIVE.titleShort}
               </p>
-              <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="text-[11px] font-bold" style={{ color: "#6B6560" }}>{SAMPLE_ACTIVE.priceLabel}</span>
-                <span
-                  className="text-base font-bold tabular-nums line-through decoration-2"
-                  style={{ color: "#9A948E" }}
-                >
-                  {SAMPLE_ACTIVE.previousPrice}
-                </span>
-                <span className="text-lg font-bold" style={{ color: "#B45309" }} aria-hidden>
-                  →
-                </span>
-                <span className="text-[1.75rem] leading-none font-extrabold tabular-nums text-ink">
-                  {SAMPLE_ACTIVE.priceNumber}<span className="text-sm font-bold text-ink">円</span>
-                </span>
-              </div>
-              <p
-                className="mt-3 inline-flex items-center rounded-full px-3 py-1 text-sm font-bold"
-                style={{ background: "#E7F6EC", color: "#046C30" }}
-              >
-                {SAMPLE_ACTIVE.dropLabel}
-              </p>
+              <PromoPriceDemo />
               <p className="mt-2.5 text-[11px] leading-5" style={{ color: "#6B6560" }}>
                 ※ 表示のイメージです。実際の金額ではありません。
               </p>
@@ -326,7 +306,7 @@ export function LandingPage() {
       <section className="rounded-3xl border border-[#F3E5AB] px-4 py-8 sm:px-7" style={{ background: "#FFF8D6" }}>
         <div className="mx-auto max-w-6xl">
           <h2 className="text-lg font-bold text-ink">アカウントに残るもの</h2>
-          <Stagger as="ul" className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
+          <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
             {kept.map(([title, body, Icon]) => (
               <li
                 key={title}
@@ -345,7 +325,7 @@ export function LandingPage() {
                 </p>
               </li>
             ))}
-          </Stagger>
+          </ul>
         </div>
       </section>
 
@@ -374,7 +354,6 @@ export function LandingPage() {
       {/* 下部 LINE友だち追加 CTA */}
       <section className="rounded-3xl border border-[#CBEFD8]" style={{ background: "#E7F6EC" }}>
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-7">
-          <Reveal>
             <h2 className="text-lg font-bold text-ink">LINEに送ると、その場で残る</h2>
             <p className="mt-2 max-w-2xl text-sm leading-7 text-muted">
               下のボタンで公式LINE「おく」（{LINE_ACCOUNT_ID}）を友だち追加すると、各サイトの共有からURLを送って保存できます。アカウント未連携のままURLを送った場合も、その場で連携用の案内リンクが返信されるので、開くだけで登録と保存が完了します。
@@ -390,7 +369,6 @@ export function LandingPage() {
                 公式LINE「おく」を友だち追加（{LINE_ACCOUNT_ID}）
               </a>
             </div>
-          </Reveal>
         </div>
       </section>
 

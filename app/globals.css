@@ -82,3 +82,25 @@ body:has([data-wide-page]) .site-shell {
     animation: none;
   }
 }
+
+/* 価格変化バッジの方向つき出現（値下げ＝下向き、アップ＝上向き。transform と opacity のみ） */
+@keyframes oku-price-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+}
+@keyframes oku-price-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oku-price-down {
+    animation: oku-price-down var(--motion-dur-base) var(--motion-ease-out) backwards;
+  }
+  .oku-price-up {
+    animation: oku-price-up var(--motion-dur-base) var(--motion-ease-out) backwards;
+  }
+}

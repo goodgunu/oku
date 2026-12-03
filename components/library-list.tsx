@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { classify, countByFilter, type Filter } from "@/lib/classify";
 import { readCompare, writeCompare } from "@/lib/compare";
 import { SOURCE_TABS, WATCH_STATUS_LABELS, matchesQuery, sourceCounts, type SourceFilter } from "@/lib/library-filter";
 import { DEFAULT_SORT, SORT_PRESETS, presetIdOf, sortListings, type SortState } from "@/lib/library-sort";
 import { LibraryPager } from "@/components/library-pager";
-import { Collapse, NAV_FORWARD, SharedElement, Stagger, prefersReducedMotion, vtName } from "@/lib/motion";
+import { CheckMark, Collapse, NAV_FORWARD, SharedElement, Stagger, useFlipList, vtName } from "@/lib/motion";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, parsePageSize, type PageSize } from "@/lib/library-page";
 import { endedPriceHeading, formatRemainingTime } from "@/lib/format";
 import { priceChange } from "@/lib/price-history";
@@ -66,8 +66,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("highlight"),
   );
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
-  const cardRefs = useRef<Map<string, HTMLLIElement>>(new Map());
-  const prevTops = useRef<Map<string, number>>(new Map());
+  const listRef = useRef<HTMLUListElement>(null);
 
   // 折りたたみ式「＋ URLから直接追加」フォーム
   const [showAdd, setShowAdd] = useState<boolean>(() => initialListings.length === 0);
@@ -122,30 +121,8 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
     setPage(1);
   }
   const paged = useMemo(() => paginate(shown, page, pageSize), [shown, page, pageSize]);
-  const pagedOrderKey = paged.items.map((x) => x.id).join(",");
-
-  // 並べ替え・絞り込み時にカードの位置変化を transform だけで滑らかに移動させる（FLIP）
-  useLayoutEffect(() => {
-    const nextTops = new Map<string, number>();
-    for (const [id, el] of cardRefs.current) {
-      nextTops.set(id, el.getBoundingClientRect().top);
-    }
-    if (!prefersReducedMotion() && prevTops.current.size > 0) {
-      for (const [id, el] of cardRefs.current) {
-        const prev = prevTops.current.get(id);
-        const next = nextTops.get(id);
-        if (prev == null || next == null) continue;
-        const dy = prev - next;
-        if (Math.abs(dy) < 2) continue;
-        el.style.transition = "none";
-        el.style.transform = `translate3d(0, ${dy}px, 0)`;
-        void el.offsetHeight;
-        el.style.transition = "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)";
-        el.style.transform = "";
-      }
-    }
-    prevTops.current = nextTops;
-  }, [pagedOrderKey]);
+  const pagedIds = useMemo(() => paged.items.map((x) => x.id), [paged.items]);
+  useFlipList(listRef, pagedIds);
 
   // 今のページを URL の ?page= に残す（1ページ目は付けない）。一覧があるときだけ
   useEffect(() => {
@@ -319,9 +296,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
           </div>
           {addMessage && (
             <p className="mt-3 flex items-center gap-1.5 text-sm font-bold text-live">
-              <span className="motion-pop-once inline-grid size-5 place-items-center rounded-full bg-live text-[11px] text-white" aria-hidden>
-                ✓
-              </span>
+              <CheckMark size={16} />
               {addMessage}
             </p>
           )}
@@ -337,13 +312,13 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
           aria-live="polite"
           className="motion-crossfade flex items-center gap-3 rounded-2xl border border-[#E5C200] bg-[#FFFDF2] p-3.5 shadow-xs"
         >
-          <div className="motion-safe:animate-pulse grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-[#FFF8D6] text-xs font-bold text-amber-900">
+          <div className="motion-skeleton grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-[#FFF8D6] text-xs font-bold text-amber-900">
             取得中
           </div>
           <div className="min-w-0 flex-1 space-y-1.5">
             <p className="text-xs font-bold text-ink">出品ページを読み取っています…</p>
-            <div className="motion-safe:animate-pulse h-3 w-3/4 rounded bg-black/10" />
-            <div className="motion-safe:animate-pulse h-3 w-1/2 rounded bg-black/10" />
+            <div className="motion-skeleton h-3 w-3/4 rounded bg-black/10" />
+            <div className="motion-skeleton h-3 w-1/2 rounded bg-black/10" />
           </div>
         </div>
       )}
@@ -543,7 +518,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
               </label>
             </div>
             {/* ページを替えると key が変わり、カードが上から順にふわっと入れ替わる（最初の10件まで時間差） */}
-            <Stagger as="ul" key={paged.page} skip={3} className="min-w-0 space-y-3">
+            <Stagger as="ul" ref={listRef} key={paged.page} skip={3} className="min-w-0 space-y-3">
               {paged.items.map((item) => {
                 const first = item.photos[0];
                 const thumb = first?.key ? `/api/photo/${item.id}/0` : first?.url;
@@ -553,10 +528,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                 return (
                   <li
                     key={item.id}
-                    ref={(el) => {
-                      if (el) cardRefs.current.set(item.id, el);
-                      else cardRefs.current.delete(item.id);
-                    }}
+                    data-flip-id={item.id}
                     className={`oku-card-press motion-lift flex min-w-0 gap-3 rounded-2xl border bg-card p-3 shadow-sm sm:p-4 ${
                       compared ? "border-2 border-[#ffdc00] bg-[#FFFDF2]" : "border-border hover:border-ink/20"
                     } ${item.watchStatus === "passed" ? "opacity-60" : ""} ${
@@ -603,8 +575,8 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                 change.direction === "down"
-                                  ? "oku-price-down bg-emerald-100 text-emerald-800"
-                                  : "oku-price-up bg-amber-100 text-amber-900"
+                                  ? "motion-price-down bg-emerald-100 text-emerald-800"
+                                  : "motion-price-up bg-amber-100 text-amber-900"
                               }`}
                             >
                               {change.direction === "down" ? "↓ " : "↑ "}

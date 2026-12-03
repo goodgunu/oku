@@ -10,7 +10,7 @@ import { PhotoPicker } from "@/components/photo-picker";
 import { ShareXSheet, XIcon } from "@/components/share-x-sheet";
 import { SpecChip } from "@/components/spec-chip";
 import { formatYen } from "@/lib/format";
-import { vtName } from "@/lib/motion";
+import { AnimatedPrice, CheckMark, useInView, usePop, vtName } from "@/lib/motion";
 import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
 import { endedPriceHeading } from "@/lib/format";
 import { priceChange } from "@/lib/price-history";
@@ -32,6 +32,9 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
   const [pickingPhotos, setPickingPhotos] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareMode, setShareMode] = useState<"x" | "native">("x");
+  const [statusFlash, setStatusFlash] = useState(0);
+  const [memoFlash, setMemoFlash] = useState(0);
+  const [favPopRef, popFav] = usePop<HTMLButtonElement>();
 
   const badge =
     listing.availability === "live"
@@ -81,7 +84,10 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
         const data = (await res.json()) as { record?: ArchiveRecord; listing?: ArchiveRecord };
         const updated = data.record || data.listing;
         if (updated) setListing(updated);
-        if (noticeText) setSavedNotice(noticeText);
+        if (noticeText) {
+          setSavedNotice(noticeText);
+          setMemoFlash((n) => n + 1);
+        }
       }
     } finally {
       setSavingMemo(false);
@@ -151,10 +157,14 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
 
         <div className="flex flex-wrap items-center gap-1.5">
           <button
+            ref={favPopRef}
             type="button"
-            onClick={() => void patch({ favorite: !listing.favorite })}
+            onClick={() => {
+              popFav();
+              void patch({ favorite: !listing.favorite });
+            }}
             aria-pressed={Boolean(listing.favorite)}
-            className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-bold ${
+            className={`motion-press inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-bold ${
               listing.favorite
                 ? "border-[#ffdc00] bg-[#fff8d6] text-ink"
                 : "border-border bg-card text-muted hover:text-ink"
@@ -292,7 +302,13 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
             <span className="text-xs font-bold text-muted">
               {listing.availability === "ended" ? endedPriceHeading(listing) : listing.priceKind === "current_bid" ? "現在価格" : "価格"}
             </span>
-            <span className="text-[26px] font-extrabold tabular-nums text-ink sm:text-3xl">{listing.priceLabel}</span>
+            <span className="text-[26px] font-extrabold tabular-nums text-ink sm:text-3xl">
+              {listing.priceYen != null ? (
+                <AnimatedPrice value={listing.priceYen} format={(n) => formatYen(Math.round(n))} />
+              ) : (
+                listing.priceLabel
+              )}
+            </span>
           </p>
         ) : null}
 
@@ -310,14 +326,20 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
       </div>
 
       {/* 検討ステータス（のこす同様のピル型セグメント） */}
-      <div className="flex rounded-full border border-border bg-card p-1 shadow-2xs">
+      <div
+        key={`watch-${statusFlash}`}
+        className={`flex rounded-full border border-border bg-card p-1 shadow-2xs ${statusFlash > 0 ? "motion-flash" : ""}`}
+      >
         {WATCH_OPTIONS.map((st) => {
           const active = (listing.watchStatus || "watching") === st;
           return (
             <button
               key={st}
               type="button"
-              onClick={() => void patch({ watchStatus: st })}
+              onClick={() => {
+                setStatusFlash((n) => n + 1);
+                void patch({ watchStatus: st });
+              }}
               className={`flex-1 rounded-full px-2 py-2 text-xs transition ${
                 active ? "bg-[#ffdc00] font-bold text-black shadow-2xs" : "text-muted hover:text-ink"
               }`}
@@ -371,8 +393,9 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
 
       {/* 価格の推移（2件以上あるとき） */}
       {(listing.priceHistory?.length ?? 0) >= 2 && (
-        <section className="space-y-2 rounded-xl border border-border bg-card p-4 shadow-sm">
+        <section className="space-y-2.5 rounded-xl border border-border bg-card p-4 shadow-sm">
           <h2 className="text-sm font-bold text-ink">価格の推移</h2>
+          <PriceSparkline points={listing.priceHistory!} />
           <ul className="space-y-1 text-xs">
             {listing.priceHistory!.map((pt, idx) => (
               <li key={`${pt.at}-${idx}`} className="flex items-center justify-between text-muted">
@@ -385,10 +408,18 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
       )}
 
       {/* 自分のメモ */}
-      <section className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm">
-        <div className="flex items-center justify-between">
+      <section
+        key={`memo-${memoFlash}`}
+        className={`space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm ${memoFlash > 0 ? "motion-flash-success" : ""}`}
+      >
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-ink">自分のメモ（共有ページには出ません）</h2>
-          {savedNotice && <span className="text-xs font-bold text-emerald-700">{savedNotice}</span>}
+          {savedNotice && (
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+              <CheckMark size={14} />
+              {savedNotice}
+            </span>
+          )}
         </div>
         <textarea
           value={memo}
@@ -484,5 +515,51 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
       <dt className="text-[11px] text-muted">{label}</dt>
       <dd className="mt-0.5 text-sm font-bold text-ink">{value}</dd>
     </div>
+  );
+}
+
+function PriceSparkline({ points }: { points: { at: string; priceYen: number | null }[] }) {
+  const [ref, inView] = useInView<SVGSVGElement>({ once: true, threshold: 0.25 });
+  const numeric = points.filter((p): p is { at: string; priceYen: number } => typeof p.priceYen === "number");
+  if (numeric.length < 2) return null;
+  const w = 280;
+  const h = 64;
+  const padX = 10;
+  const padY = 10;
+  const values = numeric.map((p) => p.priceYen);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const coords = numeric.map((p, i) => {
+    const x = padX + (i / (numeric.length - 1)) * (w - padX * 2);
+    const y = padY + (1 - (p.priceYen - min) / span) * (h - padY * 2);
+    return { x, y };
+  });
+  const dAttr = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+  const isDown = values[values.length - 1] < values[0];
+  const stroke = isDown ? "#046C30" : "#B45309";
+  return (
+    <svg
+      ref={ref}
+      viewBox={`0 0 ${w} ${h}`}
+      className="h-16 w-full overflow-visible rounded-lg bg-[#FAF7F2]"
+      role="img"
+      aria-label="価格推移グラフ"
+    >
+      <path
+        className="motion-draw-line"
+        pathLength={1}
+        data-drawn={inView ? "true" : undefined}
+        d={dAttr}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={2.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {coords.map((c, i) => (
+        <circle key={i} cx={c.x} cy={c.y} r={3} fill={stroke} />
+      ))}
+    </svg>
   );
 }

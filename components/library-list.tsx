@@ -11,7 +11,7 @@ import { LibraryPager } from "@/components/library-pager";
 import { CheckMark, Collapse, NAV_FORWARD, SharedElement, Stagger, useFlipList, vtName } from "@/lib/motion";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, parsePageSize, type PageSize } from "@/lib/library-page";
 import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
-import { InstallGuide } from "@/components/install-guide";
+import { AddToHomeGuide } from "@/components/add-to-home-guide";
 import { priceChange } from "@/lib/price-history";
 import { sourceLabel } from "@/lib/source-labels";
 import type { ArchiveRecord } from "@/lib/types";
@@ -678,7 +678,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
       )}
 
       {/* ホーム画面に追加する案内（ログイン後・折りたたみ＆非表示可） */}
-      <InstallGuide variant="compact" />
+      <AddToHomeGuide appName="おく" variant="app" />
 
       {/* 下部固定の比較バー */}
       {(compareIds.length > 0 || compareMode) && (

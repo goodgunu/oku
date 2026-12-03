@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Camera, History, JapaneseYen, NotebookPen, Store } from "lucide-react";
-import { InstallGuide } from "@/components/install-guide";
+import { AddToHomeGuide } from "@/components/add-to-home-guide";
 import { LandingLineFlow } from "@/components/landing-line-flow";
 import { MockHeroCard, MockList, PromoPriceDemo, SAMPLE_ACTIVE, SamplePhoto } from "@/components/landing-mocks";
 import { LoginOptions } from "@/components/login-options";
@@ -374,7 +374,7 @@ export function LandingPage() {
       </section>
 
       {/* ホーム画面に追加する案内（iPhone / Android） */}
-      <InstallGuide variant="section" />
+      <section id="home-screen" className="mx-auto max-w-6xl px-4 py-2 sm:px-7"><AddToHomeGuide appName="おく" variant="lp" /></section>
 
       {/* 料金・保存上限・保存期間 */}
       <section className="rounded-3xl border border-border bg-white px-4 py-6 sm:px-7">

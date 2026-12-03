@@ -460,9 +460,14 @@ export function LandingPage() {
             </span>
             <p className="text-xs font-medium text-black/80">気になる出品を、いつでも見返せる場所。</p>
             <span className="flex-1" />
-            <nav className="-mx-2 flex flex-wrap" aria-label="規約">
-              <Link href="/faq" className="hover:underline">よくある質問・料金</Link>
-            <Link href="/privacy" className="inline-flex min-h-11 items-center px-2 text-sm font-bold underline underline-offset-4">
+            <nav className="-mx-2 flex flex-wrap" aria-label="規約とお問い合わせ">
+              <Link href="/faq" className="inline-flex min-h-11 items-center px-2 text-sm font-bold underline underline-offset-4">
+                よくある質問・料金
+              </Link>
+              <Link href="/contact" className="inline-flex min-h-11 items-center px-2 text-sm font-bold underline underline-offset-4">
+                お問い合わせ
+              </Link>
+              <Link href="/privacy" className="inline-flex min-h-11 items-center px-2 text-sm font-bold underline underline-offset-4">
                 プライバシーポリシー
               </Link>
               <Link href="/terms" className="inline-flex min-h-11 items-center px-2 text-sm font-bold underline underline-offset-4">

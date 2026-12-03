@@ -6,6 +6,9 @@ import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/legal";
 export const metadata: Metadata = {
   title: "プライバシーポリシー",
   ...canonicalMetadata("/privacy"),
+  openGraph: {
+    url: "/privacy",
+  },
 };
 
 export default function PrivacyPage() {

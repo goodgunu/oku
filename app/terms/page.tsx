@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: "利用規約",
   description: "おくの利用規約です。サービスの内容、著作権、禁止事項、免責事項などを定めています。",
   ...canonicalMetadata("/terms"),
+  openGraph: {
+    url: "/terms",
+  },
 };
 
 export default function TermsPage() {

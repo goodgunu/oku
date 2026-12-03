@@ -10,6 +10,7 @@ import { DEFAULT_SORT, SORT_PRESETS, presetIdOf, sortListings, type SortState } 
 import { LibraryPager } from "@/components/library-pager";
 import { CheckMark, Collapse, NAV_FORWARD, SharedElement, Stagger, useFlipList, vtName } from "@/lib/motion";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, parsePageSize, type PageSize } from "@/lib/library-page";
+import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
 import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
 import { AddToHomeGuide } from "@/components/add-to-home-guide";
 import { priceChange } from "@/lib/price-history";
@@ -234,6 +235,40 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
 
   const hasExtraFilter = statusFilter !== "all" || sourceFilter !== "all" || favoritesOnly || Boolean(query.trim());
 
+  function exportCsv() {
+    const target = shown.length > 0 ? shown : listings;
+    if (target.length === 0) return;
+    const csv = buildListingsCsv(target);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    a.href = url;
+    a.download = `oku-listings-${stamp}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  function exportPrintable() {
+    const target = shown.length > 0 ? shown : listings;
+    if (target.length === 0) return;
+    const html = buildPrintableHtml(target);
+    const blob = new Blob([html], { type: "text/html;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, "_blank", "noopener,noreferrer");
+    if (!win) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `oku-summary-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}.html`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
   return (
     <div className="space-y-4">
       {/* 上部バー: タイトル・件数 ＋ アクションボタン（＋ URLから直接追加 / 使い方（LINE）） */}
@@ -255,6 +290,26 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
           >
             {showAdd ? "× 閉じる" : "＋ URLから直接追加"}
           </button>
+          {listings.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={exportCsv}
+                title={hasExtraFilter ? `表示中の${shown.length}件をCSVで書き出し` : `全${listings.length}件をCSVで書き出し`}
+                className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
+              >
+                CSV出力
+              </button>
+              <button
+                type="button"
+                onClick={exportPrintable}
+                title={hasExtraFilter ? `表示中の${shown.length}件を印刷・PDF用に開く` : `全${listings.length}件を印刷・PDF用に開く`}
+                className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
+              >
+                PDF・印刷用
+              </button>
+            </>
+          )}
           <a
             href="#line-add-card"
             className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"

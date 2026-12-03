@@ -87,3 +87,182 @@ export function formatEndedDate(item: {
     day: "numeric",
   });
 }
+
+/** ISO 日時を JST の「M月D日 HH:MM」形式に整形 */
+export function formatDateTimeJst(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  return new Date(ms).toLocaleString("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** レコード一覧から最も新しい巡回成功日時（lastCheckedAt）を返す */
+export function latestCheckedAt(
+  records: ReadonlyArray<{ lastCheckedAt?: string | null }>,
+): { lastCheckedAt: string | null; checkedCount: number } {
+  let maxMs = -1;
+  let maxIso: string | null = null;
+  let checkedCount = 0;
+  for (const r of records) {
+    if (!r.lastCheckedAt) continue;
+    const ms = Date.parse(r.lastCheckedAt);
+    if (Number.isNaN(ms)) continue;
+    checkedCount += 1;
+    if (ms > maxMs) {
+      maxMs = ms;
+      maxIso = r.lastCheckedAt;
+    }
+  }
+  return { lastCheckedAt: maxIso, checkedCount };
+}
+
+export type TimelineStep = {
+  kind: "posted" | "saved" | "drop" | "up" | "same" | "ended";
+  at: string;
+  dateLabel: string;
+  title: string;
+  priceLabel: string | null;
+  deltaLabel: string | null;
+};
+
+export type PriceTimeline = {
+  steps: TimelineStep[];
+  summaryText: string | null;
+  diffYen: number | null;
+  isEnded: boolean;
+};
+
+function shortDateJst(iso: string): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return iso;
+  return new Date(ms).toLocaleDateString("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  });
+}
+
+/** 保存時・価格変動・終了（落札）を時系列タイムラインにまとめる */
+export function buildPriceTimeline(item: {
+  source?: string;
+  bidCount?: number | null;
+  availability: "live" | "ended" | "unknown";
+  postedAt?: string | null;
+  savedAt: string;
+  priceYen: number | null;
+  priceLabel: string;
+  priceHistory?: ReadonlyArray<{ at: string; priceLabel: string; priceYen: number | null }>;
+  endedAt?: string | null;
+  endTime?: string | null;
+  endTimeLabel?: string | null;
+  finalPriceYen?: number | null;
+  finalPriceLabel?: string | null;
+}): PriceTimeline {
+  const steps: TimelineStep[] = [];
+
+  if (item.postedAt && !Number.isNaN(Date.parse(item.postedAt))) {
+    steps.push({
+      kind: "posted",
+      at: item.postedAt,
+      dateLabel: shortDateJst(item.postedAt),
+      title: "元サイトに掲載",
+      priceLabel: null,
+      deltaLabel: null,
+    });
+  }
+
+  const history =
+    item.priceHistory && item.priceHistory.length > 0
+      ? item.priceHistory
+      : item.priceLabel && item.priceLabel !== "—"
+        ? [{ at: item.savedAt, priceLabel: item.priceLabel, priceYen: item.priceYen }]
+        : [];
+
+  let prevYen: number | null = null;
+  let firstYen: number | null = null;
+  let firstLabel: string | null = null;
+
+  for (let i = 0; i < history.length; i += 1) {
+    const pt = history[i];
+    const label = pt.priceLabel && pt.priceLabel !== "—" ? pt.priceLabel : formatYen(pt.priceYen);
+    if (i === 0) {
+      firstYen = pt.priceYen;
+      firstLabel = label;
+      steps.push({
+        kind: "saved",
+        at: pt.at,
+        dateLabel: shortDateJst(pt.at),
+        title: "おくに保存",
+        priceLabel: label,
+        deltaLabel: null,
+      });
+    } else {
+      let kind: TimelineStep["kind"] = "same";
+      let deltaLabel: string | null = null;
+      if (prevYen != null && pt.priceYen != null && pt.priceYen !== prevYen) {
+        const diff = pt.priceYen - prevYen;
+        kind = diff < 0 ? "drop" : "up";
+        deltaLabel = diff < 0 ? `${Math.abs(diff).toLocaleString("ja-JP")}円値下げ` : `+${diff.toLocaleString("ja-JP")}円`;
+      }
+      steps.push({
+        kind,
+        at: pt.at,
+        dateLabel: shortDateJst(pt.at),
+        title: kind === "drop" ? "値下げ" : kind === "up" ? "価格アップ" : "価格確認",
+        priceLabel: label,
+        deltaLabel,
+      });
+    }
+    if (pt.priceYen != null) prevYen = pt.priceYen;
+  }
+
+  const isEnded = item.availability === "ended";
+  const endPriceYen = isEnded ? item.finalPriceYen ?? item.priceYen : item.priceYen;
+  const endPriceLabel = isEnded
+    ? (item.finalPriceLabel && item.finalPriceLabel !== "—" ? item.finalPriceLabel : item.priceLabel) ||
+      formatYen(endPriceYen)
+    : item.priceLabel || formatYen(endPriceYen);
+
+  if (isEnded) {
+    const endedIso = item.endedAt || item.endTime || "";
+    const dateLabel = formatEndedDate(item) || "終了日不明";
+    let deltaLabel: string | null = null;
+    if (firstYen != null && endPriceYen != null && endPriceYen !== firstYen) {
+      const diff = endPriceYen - firstYen;
+      deltaLabel =
+        diff < 0
+          ? `保存時から ${Math.abs(diff).toLocaleString("ja-JP")}円ダウン`
+          : `保存時から +${diff.toLocaleString("ja-JP")}円`;
+    }
+    steps.push({
+      kind: "ended",
+      at: endedIso,
+      dateLabel,
+      title: `出品終了（${endedPriceHeading(item)}）`,
+      priceLabel: endPriceLabel && endPriceLabel !== "—" ? endPriceLabel : null,
+      deltaLabel,
+    });
+  }
+
+  const diffYen = firstYen != null && endPriceYen != null ? endPriceYen - firstYen : null;
+  let summaryText: string | null = null;
+  if (firstLabel && firstLabel !== "—" && endPriceLabel && endPriceLabel !== "—") {
+    const endTag = isEnded ? endedPriceHeading(item) : "現在";
+    if (diffYen != null && diffYen !== 0) {
+      const diffPart =
+        diffYen < 0 ? `-${Math.abs(diffYen).toLocaleString("ja-JP")}円` : `+${diffYen.toLocaleString("ja-JP")}円`;
+      summaryText = `保存時 ${firstLabel} → ${endTag} ${endPriceLabel}（${diffPart}）`;
+    } else if (isEnded) {
+      summaryText = `保存時 ${firstLabel} → ${endTag} ${endPriceLabel}（変動なし）`;
+    }
+  }
+
+  return { steps, summaryText, diffYen, isEnded };
+}

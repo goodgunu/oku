@@ -28,6 +28,22 @@ export type NotifySettings = {
   updatedAt: string;
 };
 
+export type NotifyHistoryItem = {
+  kind: "drop" | "ended";
+  listingId: string;
+  name: string;
+  summary: string;
+};
+
+export type NotifyHistoryEntry = {
+  sentAt: string;
+  dateKey: string;
+  status: "sent" | "failed";
+  dropCount: number;
+  endedCount: number;
+  items: NotifyHistoryItem[];
+};
+
 type QueueDoc = {
   folder: string;
   events: NotifyEvent[];
@@ -152,6 +168,56 @@ function queueKey(folder: string, dateKey: string): string {
   return `notify/queue/${folder}/${dateKey}.json`;
 }
 
+function historyKey(folder: string): string {
+  return `notify/history/${folder}.json`;
+}
+
+const MAX_HISTORY_ENTRIES = 20;
+
+export async function getNotifyHistory(folder: string): Promise<NotifyHistoryEntry[]> {
+  const saved = await readAppJson<NotifyHistoryEntry[]>(historyKey(folder));
+  return Array.isArray(saved) ? saved : [];
+}
+
+export async function appendNotifyHistory(folder: string, entry: NotifyHistoryEntry): Promise<NotifyHistoryEntry[]> {
+  const current = await getNotifyHistory(folder);
+  const next = [entry, ...current].slice(0, MAX_HISTORY_ENTRIES);
+  await writeAppJson(historyKey(folder), next);
+  return next;
+}
+
+export function buildHistoryEntry(
+  events: NotifyEvent[],
+  dateKey: string,
+  status: "sent" | "failed",
+  sentAt: string,
+): NotifyHistoryEntry {
+  const drops = events.filter((e): e is Extract<NotifyEvent, { kind: "drop" }> => e.kind === "drop");
+  const ended = events.filter((e): e is Extract<NotifyEvent, { kind: "ended" }> => e.kind === "ended");
+  const items: NotifyHistoryItem[] = [
+    ...drops.map((ev) => ({
+      kind: "drop" as const,
+      listingId: ev.listingId,
+      name: ev.name,
+      summary: `${ev.fromPrice} → ${ev.toPrice}（${ev.deltaText}）`,
+    })),
+    ...ended.map((ev) => ({
+      kind: "ended" as const,
+      listingId: ev.listingId,
+      name: ev.name,
+      summary: ev.price ? `終了（${ev.price}）` : "終了",
+    })),
+  ].slice(0, 10);
+  return {
+    sentAt,
+    dateKey,
+    status,
+    dropCount: drops.length,
+    endedCount: ended.length,
+    items,
+  };
+}
+
 export function folderFromRecordPath(pathKey: string): string | null {
   const m = pathKey.match(/^records\/([^/]+)\/[^/]+\.json$/);
   if (!m) return null;
@@ -170,12 +236,18 @@ export async function putNotifySettings(folder: string, enabled: boolean): Promi
   return next;
 }
 
-export async function settingsForEmail(accountKey: string): Promise<{ enabled: boolean; lineLinked: boolean }> {
+export async function settingsForEmail(
+  accountKey: string,
+): Promise<{ enabled: boolean; lineLinked: boolean; history: NotifyHistoryEntry[] }> {
   const normalized = normalizeAccountKey(accountKey);
-  if (!normalized) return { enabled: false, lineLinked: false };
+  if (!normalized) return { enabled: false, lineLinked: false, history: [] };
   const folder = userFolder(normalized);
-  const [settings, lineUserId] = await Promise.all([getNotifySettings(folder), linkedLineUserId(normalized)]);
-  return { enabled: settings.enabled, lineLinked: Boolean(lineUserId) };
+  const [settings, lineUserId, history] = await Promise.all([
+    getNotifySettings(folder),
+    linkedLineUserId(normalized),
+    getNotifyHistory(folder),
+  ]);
+  return { enabled: settings.enabled, lineLinked: Boolean(lineUserId), history };
 }
 
 export async function queueEventsForPath(pathKey: string, events: NotifyEvent[], now = new Date()): Promise<void> {
@@ -249,6 +321,8 @@ export async function sendDigests(opts: {
       continue;
     }
     const ok = await push(lineUserId, text);
+    const entry = buildHistoryEntry(doc.events, dateKey, ok ? "sent" : "failed", now.toISOString());
+    await appendNotifyHistory(folder, entry).catch(() => undefined);
     if (ok) {
       await deleteAppJson(key);
       report.sent += 1;

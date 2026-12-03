@@ -5,10 +5,11 @@ import { messageFromClerkXError, X_ALREADY_USED_MESSAGE } from "../lib/clerk-x-e
 import { resolveClerkAccountKey } from "../lib/current-user";
 import { COMPARE_ROWS, bestIds } from "../lib/compare-rows";
 import { matchesQuery, sourceCounts } from "../lib/library-filter";
-import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingTime } from "../lib/format";
+import { buildPriceTimeline, endedPriceHeading, formatDateTimeJst, formatElapsedDays, formatEndedDate, formatRemainingTime, latestCheckedAt } from "../lib/format";
+import { buildListingsCsv, buildPrintableHtml } from "../lib/export";
 import { applyRefreshResult } from "../lib/daily-check";
 import { sortListings } from "../lib/library-sort";
-import { digestText } from "../lib/notify";
+import { buildHistoryEntry, digestText } from "../lib/notify";
 import { priceHistoryAfter, priceChange } from "../lib/price-history";
 import { publicListingOf } from "../lib/share";
 import { lineAccountId } from "../lib/line-oauth";
@@ -239,4 +240,90 @@ test("applyRefreshResult records finalPrice and endedAt automatically when ended
   assert.equal(after.finalPriceYen, 91000);
   assert.equal(after.finalPriceLabel, "91,000円");
   assert.equal(after.endedAt, "2026-12-03T05:00:00Z");
+});
+
+test("buildPriceTimeline builds chronological steps and summary for ended drop", () => {
+  const rec = sampleRecord({
+    postedAt: "2026-10-18T00:00:00.000Z",
+    savedAt: "2026-10-20T00:00:00.000Z",
+    availability: "ended",
+    priceYen: 12000,
+    priceLabel: "12,000円",
+    finalPriceYen: 12000,
+    finalPriceLabel: "12,000円",
+    endedAt: "2026-10-30T13:00:00.000Z",
+    bidCount: 5,
+    priceHistory: [
+      { at: "2026-10-20T00:00:00.000Z", priceLabel: "15,000円", priceYen: 15000 },
+      { at: "2026-10-25T00:00:00.000Z", priceLabel: "12,000円", priceYen: 12000 },
+    ],
+  });
+  const tl = buildPriceTimeline(rec);
+  assert.equal(tl.isEnded, true);
+  assert.equal(tl.diffYen, -3000);
+  assert.equal(tl.summaryText, "保存時 15,000円 → 落札価格 12,000円（-3,000円）");
+  assert.deepEqual(
+    tl.steps.map((s) => s.kind),
+    ["posted", "saved", "drop", "ended"],
+  );
+  assert.equal(tl.steps[2].deltaLabel, "3,000円値下げ");
+  assert.equal(tl.steps[3].deltaLabel, "保存時から 3,000円ダウン");
+});
+
+test("latestCheckedAt and buildHistoryEntry track crawl and notify logs", () => {
+  const res = latestCheckedAt([
+    { lastCheckedAt: "2026-12-01T00:00:00.000Z" },
+    { lastCheckedAt: "2026-12-03T06:00:00.000Z" },
+    { lastCheckedAt: undefined },
+  ]);
+  assert.equal(res.checkedCount, 2);
+  assert.equal(res.lastCheckedAt, "2026-12-03T06:00:00.000Z");
+  assert.ok(formatDateTimeJst(res.lastCheckedAt)?.includes("15:00"));
+
+  const entry = buildHistoryEntry(
+    [
+      {
+        kind: "drop",
+        listingId: "u1",
+        name: "レンズ",
+        fromPrice: "20,000円",
+        toPrice: "18,000円",
+        deltaText: "2,000円値下げ",
+        at: "2026-12-03T06:00:00.000Z",
+      },
+      {
+        kind: "ended",
+        listingId: "u2",
+        name: "カメラ",
+        price: "35,000円",
+        at: "2026-12-03T06:00:00.000Z",
+      },
+    ],
+    "2026-12-03",
+    "sent",
+    "2026-12-03T06:05:00.000Z",
+  );
+  assert.equal(entry.dropCount, 1);
+  assert.equal(entry.endedCount, 1);
+  assert.equal(entry.status, "sent");
+  assert.equal(entry.items.length, 2);
+});
+
+test("buildListingsCsv and buildPrintableHtml export saved listings safely", () => {
+  const rec = sampleRecord({
+    title: "テスト, \"引用\" <script>",
+    availability: "ended",
+    finalPriceYen: 14000,
+    finalPriceLabel: "14,000円",
+    memo: "要確認",
+  });
+  const csv = buildListingsCsv([rec]);
+  assert.ok(csv.startsWith("\uFEFFID,サイト,状態,タイトル"));
+  assert.ok(csv.includes("\"テスト, \"\"引用\"\" <script>\""));
+  assert.ok(csv.includes("14,000円"));
+
+  const html = buildPrintableHtml([rec], "2026-12-03T06:00:00.000Z");
+  assert.ok(html.includes("&lt;script&gt;"));
+  assert.ok(html.includes("印刷 / PDFとして保存"));
+  assert.ok(html.includes("要確認"));
 });

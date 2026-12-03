@@ -12,7 +12,7 @@ import { SpecChip } from "@/components/spec-chip";
 import { formatYen } from "@/lib/format";
 import { AnimatedPrice, CheckMark, useInView, usePop, vtName } from "@/lib/motion";
 import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
-import { endedPriceHeading, formatElapsedDays, formatEndedDate } from "@/lib/format";
+import { buildPriceTimeline, endedPriceHeading, formatElapsedDays, formatEndedDate } from "@/lib/format";
 import { priceChange } from "@/lib/price-history";
 import { sourceLabel } from "@/lib/source-labels";
 import { MERCARI_NOTE } from "@/lib/sources/mercari";
@@ -407,21 +407,81 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
       {/* 出品者の説明（もっと見る開閉） */}
       <DescriptionSection text={listing.description} />
 
-      {/* 価格の推移（2件以上あるとき） */}
-      {(listing.priceHistory?.length ?? 0) >= 2 && (
-        <section className="space-y-2.5 rounded-xl border border-border bg-card p-4 shadow-sm">
-          <h2 className="text-sm font-bold text-ink">価格の推移</h2>
-          <PriceSparkline points={listing.priceHistory!} />
-          <ul className="space-y-1 text-xs">
-            {listing.priceHistory!.map((pt, idx) => (
-              <li key={`${pt.at}-${idx}`} className="flex items-center justify-between text-muted">
-                <span>{new Date(pt.at).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" })}</span>
-                <span className="font-bold text-ink">{pt.priceLabel || formatYen(pt.priceYen)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {/* 価格推移と終了状態のタイムライン */}
+      {(() => {
+        const timeline = buildPriceTimeline(listing);
+        if (timeline.steps.length === 0) return null;
+        return (
+          <section
+            aria-label="価格推移と終了状態のタイムライン"
+            className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-ink">価格推移・タイムライン</h2>
+              {timeline.summaryText && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                    timeline.diffYen != null && timeline.diffYen < 0
+                      ? "bg-emerald-100 text-emerald-800"
+                      : timeline.diffYen != null && timeline.diffYen > 0
+                        ? "bg-amber-100 text-amber-900"
+                        : "bg-stone-100 text-stone-700"
+                  }`}
+                >
+                  {timeline.summaryText}
+                </span>
+              )}
+            </div>
+            {(listing.priceHistory?.length ?? 0) >= 2 && <PriceSparkline points={listing.priceHistory!} />}
+            <ol className="relative space-y-2.5 border-l-2 border-border pl-4 text-xs">
+              {timeline.steps.map((step, idx) => {
+                const dotColor =
+                  step.kind === "ended"
+                    ? "bg-ended"
+                    : step.kind === "drop"
+                      ? "bg-emerald-500"
+                      : step.kind === "up"
+                        ? "bg-amber-500"
+                        : step.kind === "saved"
+                          ? "bg-[#ffdc00] ring-1 ring-ink/30"
+                          : "bg-stone-400";
+                return (
+                  <li key={`${step.kind}-${step.at}-${idx}`} className="relative">
+                    <span
+                      className={`absolute -left-[21px] top-1 inline-block size-2.5 rounded-full ${dotColor}`}
+                      aria-hidden="true"
+                    />
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="tabular-nums text-muted">{step.dateLabel}</span>
+                        <span className={`font-bold ${step.kind === "ended" ? "text-ended" : "text-ink"}`}>
+                          {step.title}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {step.priceLabel && (
+                          <span className="font-extrabold tabular-nums text-ink">{step.priceLabel}</span>
+                        )}
+                        {step.deltaLabel && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              step.kind === "drop" || step.deltaLabel.includes("ダウン")
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-amber-100 text-amber-900"
+                            }`}
+                          >
+                            {step.deltaLabel}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        );
+      })()}
 
       {/* 自分のメモ */}
       <section

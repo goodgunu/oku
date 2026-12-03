@@ -3,6 +3,7 @@ import { LineAddCard } from "@/components/line-add-card";
 import { LoginGate } from "@/components/login-gate";
 import { NotifySettingCard } from "@/components/notify-setting";
 import { identity } from "@/lib/current-user";
+import { latestCheckedAt } from "@/lib/format";
 import { listRecords } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -12,13 +13,18 @@ export default async function HomePage() {
   if (id.state !== "ok") return <LoginGate state={id.state} withLineCard landing />;
   const user = id.user;
   const listings = await listRecords(user.folder);
+  const { lastCheckedAt, checkedCount } = latestCheckedAt(listings);
 
   return (
     <div className="space-y-6 pb-16">
       <section className="space-y-3">
         <LibraryList listings={listings} />
       </section>
-      <NotifySettingCard />
+      <NotifySettingCard
+        lastCheckedAt={lastCheckedAt}
+        checkedCount={checkedCount}
+        totalCount={listings.length}
+      />
       <div id="line-add-card" className="scroll-mt-4">
         <LineAddCard />
       </div>

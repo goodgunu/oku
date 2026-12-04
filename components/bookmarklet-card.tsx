@@ -1,5 +1,7 @@
 "use client";
 
+import { showToast } from "@/lib/motion/toast";
+
 import { useEffect, useRef, useState } from "react";
 
 export function BookmarkletCard() {
@@ -22,6 +24,7 @@ export function BookmarkletCard() {
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
+      showToast("コードをコピーしました");
       setTimeout(() => setCopied(false), 2500);
     } catch {
       /* ignore */

@@ -37,6 +37,9 @@ export function PhotoGallery({
   const [index, setIndex] = useState(0);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const dragX = useRef(0);
+  const horizontal = useRef<boolean | null>(null);
+  // 指に合わせて写真の列が動く量（px）。null の時は指が離れている
+  const [drag, setDrag] = useState<number | null>(null);
 
   const close = useCallback(() => setOpen(false), []);
   const go = useCallback(
@@ -69,17 +72,28 @@ export function PhotoGallery({
     const t = e.touches[0];
     touchStart.current = { x: t.clientX, y: t.clientY };
     dragX.current = 0;
+    horizontal.current = null;
   }
   function onTouchMove(e: React.TouchEvent) {
     if (!touchStart.current) return;
     const t = e.touches[0];
     const dx = t.clientX - touchStart.current.x;
     const dy = t.clientY - touchStart.current.y;
-    if (Math.abs(dx) > Math.abs(dy)) dragX.current = dx;
+    if (horizontal.current === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+      horizontal.current = Math.abs(dx) > Math.abs(dy);
+    }
+    if (!horizontal.current) return;
+    // 端の写真では引っぱっても少ししか動かない
+    const atEdge = (dx > 0 && index === 0) || (dx < 0 && index === photos.length - 1);
+    dragX.current = dx;
+    setDrag(atEdge ? dx * 0.3 : dx);
   }
   function onTouchEnd() {
     const dx = dragX.current;
     touchStart.current = null;
+    horizontal.current = null;
+    dragX.current = 0;
+    setDrag(null);
     if (dx < -60) go(1);
     else if (dx > 60) go(-1);
   }
@@ -92,7 +106,6 @@ export function PhotoGallery({
     );
   }
   const current = photos[Math.min(index, photos.length - 1)];
-  const currentSrc = current.url || current.src || "";
   const currentCaption = current.caption || current.alt || "";
 
   return (
@@ -158,13 +171,30 @@ export function PhotoGallery({
                 ‹
               </button>
             )}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={currentSrc}
-              alt={currentCaption || title}
-              className="max-h-[80vh] max-w-[100vw] object-contain select-none"
-              draggable={false}
-            />
+            {/* 写真を横一列に並べ、列ごと transform で動かす（指に追従→離すとスッと次へ） */}
+            <div
+              className="motion-slide-track flex h-full w-full"
+              data-dragging={drag !== null ? "true" : undefined}
+              style={{ transform: `translate3d(calc(${-index * 100}% + ${drag ?? 0}px), 0, 0)` }}
+            >
+              {photos.map((photo, i) => {
+                const near = Math.abs(i - index) <= 1;
+                const src = photo.url || photo.src || "";
+                return (
+                  <div key={`${src}-${i}`} className="flex h-full w-full shrink-0 items-center justify-center" aria-hidden={i !== index}>
+                    {near ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={src}
+                        alt={i === index ? currentCaption || title : ""}
+                        className="max-h-[80vh] max-w-[100vw] object-contain select-none"
+                        draggable={false}
+                      />
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
             {photos.length > 1 && (
               <button
                 type="button"

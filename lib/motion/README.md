@@ -587,3 +587,14 @@ opacity だけが 0.45↔0.85 でふわっと呼吸します。大きさは変�
 | `reduced-motion.ts` | `useReducedMotion`・`prefersReducedMotion` |
 | `motion-boot.tsx` / `motion-ready.tsx` | `<MotionBoot>`（layout に入れ済み） |
 | `index.ts` | まとめて読み込む入口 |
+
+## 第3弾（おく）
+
+- `<NavProgress />`：ページ移動中だけ上に出る細いバー（layout に 1 回、Suspense の中）。
+- `<ToastHost />` + `showToast("コピーしました")`：下からスッと出るお知らせ。
+- `<PageTransition>`：`transitionTypes={[NAV_FORWARD]}` で右から、`NAV_BACK` で左から中身が入れ替わる。
+- `.motion-tab-indicator`：タブの下地を `translateX` ですべらせる。
+- `.motion-photo-hover` + `.motion-photo-zoom`：PC はホバーで少しズーム、スマホは押すと少し縮む。
+- `.motion-slide-track`：写真を横一列に並べて transform で送る（`data-dragging` 中は追従）。
+- `.motion-chart-tip`：グラフの点のツールチップ。
+- どれも transform と opacity だけ。「視差効果を減らす」では止まります。

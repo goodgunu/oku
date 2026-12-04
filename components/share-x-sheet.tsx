@@ -1,5 +1,7 @@
 "use client";
 
+import { showToast } from "@/lib/motion/toast";
+
 import { useMemo, useState } from "react";
 import { Share } from "lucide-react";
 import {
@@ -52,7 +54,6 @@ export function ShareXSheet({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
 
   const listing = useMemo(() => publicListingOf(record, selected[0] ?? 0), [record, selected]);
   const body = postBody(comment, listing);
@@ -69,7 +70,6 @@ export function ShareXSheet({
     if (busy || over) return;
     setBusy(true);
     setError("");
-    setCopied(false);
     // PCは、操作の直後に空の窓を開けておく（あとで投稿画面に切り替える。ポップアップ対策）
     const mobile = isMobile();
     const popup = !mobile && mode === "x" ? window.open("", "_blank") : null;
@@ -107,7 +107,7 @@ export function ShareXSheet({
       if (mode === "native") {
         try {
           await navigator.clipboard.writeText(url);
-          setCopied(true);
+          showToast("URLをコピーしました");
         } catch {
           setError(`コピーできませんでした。このURLを使ってください: ${url}`);
         }
@@ -232,7 +232,6 @@ export function ShareXSheet({
             ? "スマホでは、選んだ写真をつけてXアプリに渡します。つけられないときは、リンクカードつきの投稿画面を開きます。"
             : "選んだ写真と本文を、端末の共有メニューに渡します。共有メニューを使えないときは、共有ページのURLをコピーします。"}
         </p>
-        {copied && <p className="text-center text-sm font-bold text-[#046C30]">コピーしました</p>}
 
         <button
           type="button"

@@ -10,7 +10,7 @@ import { PhotoPicker } from "@/components/photo-picker";
 import { ShareXSheet, XIcon } from "@/components/share-x-sheet";
 import { SpecChip } from "@/components/spec-chip";
 import { formatYen } from "@/lib/format";
-import { AnimatedPrice, CheckMark, useInView, usePop, vtName } from "@/lib/motion";
+import { AnimatedPrice, CheckMark, NAV_BACK, showToast, useInView, usePop, vtName } from "@/lib/motion";
 import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
 import { buildPriceTimeline, endedPriceHeading, formatElapsedDays, formatEndedDate } from "@/lib/format";
 import { priceChange } from "@/lib/price-history";
@@ -90,8 +90,13 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
         const updated = data.record || data.listing;
         if (updated) setListing(updated);
         if (noticeText) {
-          setSavedNotice(noticeText);
-          setMemoFlash((n) => n + 1);
+          // メモはメモ欄の横に出す。それ以外（写真の更新など）は下からのトーストで知らせる
+          if (noticeText.includes("メモ")) {
+            setSavedNotice(noticeText);
+            setMemoFlash((n) => n + 1);
+          } else {
+            showToast(noticeText);
+          }
         }
       }
     } finally {
@@ -153,6 +158,7 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/"
+          transitionTypes={[NAV_BACK]}
           className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-black/15 bg-white px-3.5 text-xs font-bold text-[#0f1419] shadow-2xs hover:bg-black/5"
           data-control="back"
         >
@@ -596,6 +602,8 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
 
 function PriceSparkline({ points }: { points: { at: string; priceYen: number | null }[] }) {
   const [ref, inView] = useInView<SVGSVGElement>({ once: true, threshold: 0.25 });
+  // 触っている点（null なら非表示）。指やマウスに一番近い点の日付と価格を出す
+  const [active, setActive] = useState<number | null>(null);
   const numeric = points.filter((p): p is { at: string; priceYen: number } => typeof p.priceYen === "number");
   if (numeric.length < 2) return null;
   const w = 280;
@@ -614,28 +622,65 @@ function PriceSparkline({ points }: { points: { at: string; priceYen: number | n
   const dAttr = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
   const isDown = values[values.length - 1] < values[0];
   const stroke = isDown ? "#046C30" : "#B45309";
+
+  function pick(clientX: number, rect: DOMRect) {
+    const x = ((clientX - rect.left) / Math.max(1, rect.width)) * w;
+    let best = 0;
+    for (let i = 1; i < coords.length; i++) {
+      if (Math.abs(coords[i].x - x) < Math.abs(coords[best].x - x)) best = i;
+    }
+    setActive(best);
+  }
+
+  const tip = active != null ? numeric[active] : null;
+  const tipLeft = active != null ? (coords[active].x / w) * 100 : 0;
   return (
-    <svg
-      ref={ref}
-      viewBox={`0 0 ${w} ${h}`}
-      className="h-16 w-full overflow-visible rounded-lg bg-[#FAF7F2]"
-      role="img"
-      aria-label="価格推移グラフ"
-    >
-      <path
-        className="motion-draw-line"
-        pathLength={1}
-        data-drawn={inView ? "true" : undefined}
-        d={dAttr}
-        fill="none"
-        stroke={stroke}
-        strokeWidth={2.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {coords.map((c, i) => (
-        <circle key={i} cx={c.x} cy={c.y} r={3} fill={stroke} />
-      ))}
-    </svg>
+    <div className="relative [container-type:inline-size]">
+      <svg
+        ref={ref}
+        viewBox={`0 0 ${w} ${h}`}
+        className="h-16 w-full touch-pan-y overflow-visible rounded-lg bg-[#FAF7F2]"
+        role="img"
+        aria-label="価格推移グラフ（点を触ると日付と価格が出ます）"
+        onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
+        onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
+        onPointerLeave={() => setActive(null)}
+      >
+        <path
+          className="motion-draw-line"
+          pathLength={1}
+          data-drawn={inView ? "true" : undefined}
+          d={dAttr}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {active != null && (
+          <line x1={coords[active].x} x2={coords[active].x} y1={2} y2={h - 2} stroke="#0f1419" strokeOpacity={0.15} strokeWidth={1} />
+        )}
+        {coords.map((c, i) => (
+          <circle key={i} cx={c.x} cy={c.y} r={i === active ? 5 : 3} fill={stroke} stroke={i === active ? "#fff" : "none"} strokeWidth={2} />
+        ))}
+      </svg>
+      <div
+        aria-live="polite"
+        className="motion-chart-tip pointer-events-none absolute -top-9 left-0 whitespace-nowrap rounded-md bg-[#0f1419] px-2 py-1 text-xs font-bold tabular-nums text-white shadow"
+        style={{
+          transform: `translateX(clamp(0px, calc(${tipLeft}cqw - 50%), calc(100cqw - 100%)))`,
+          opacity: tip ? 1 : 0,
+        }}
+      >
+        {tip ? `${formatChartDate(tip.at)}　${formatYen(tip.priceYen)}` : ""}
+      </div>
+    </div>
   );
+}
+
+function formatChartDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const jst = new Date(d.getTime() + 9 * 3600 * 1000);
+  return `${jst.getUTCMonth() + 1}/${jst.getUTCDate()}`;
 }

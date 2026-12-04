@@ -8,7 +8,7 @@ import { readCompare, writeCompare } from "@/lib/compare";
 import { SOURCE_TABS, WATCH_STATUS_LABELS, matchesQuery, sourceCounts, type SourceFilter } from "@/lib/library-filter";
 import { DEFAULT_SORT, SORT_PRESETS, presetIdOf, sortListings, type SortState } from "@/lib/library-sort";
 import { LibraryPager } from "@/components/library-pager";
-import { CheckMark, Collapse, NAV_FORWARD, SharedElement, Stagger, useFlipList, vtName } from "@/lib/motion";
+import { CheckMark, Collapse, NAV_FORWARD, SharedElement, Stagger, useCountUp, useFlipList, vtName } from "@/lib/motion";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, parsePageSize, type PageSize } from "@/lib/library-page";
 import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
 import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
@@ -287,7 +287,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#ffdc00] pb-2.5">
         <div className="flex items-baseline gap-2">
           <h2 className="text-lg font-bold text-ink">ライブラリ</h2>
-          <span className="text-xs font-medium text-muted">{listings.length}件</span>
+          <span className="text-xs font-medium tabular-nums text-muted"><CountNum value={listings.length} />件</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -448,10 +448,16 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <div
-                  className="inline-grid grid-cols-3 overflow-hidden rounded-lg border border-border shadow-2xs"
+                  className="relative inline-grid grid-cols-3 overflow-hidden rounded-lg border border-border bg-card shadow-2xs"
                   role="group"
                   aria-label="出品の状態"
                 >
+                  {/* 選んだタブの黄色い下地が、横にすべって移る */}
+                  <span
+                    aria-hidden="true"
+                    className="motion-tab-indicator pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-[#ffdc00]"
+                    style={{ transform: `translateX(${(["all", "live", "ended"] as const).indexOf(statusFilter) * 100}%)` }}
+                  />
                   {(
                     [
                       ["all", "すべて"],
@@ -466,11 +472,11 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                         type="button"
                         aria-pressed={active}
                         onClick={() => setStatusFilter(k)}
-                        className={`h-9 px-2.5 text-xs font-bold transition ${idx ? "border-l border-border" : ""} ${
-                          active ? "bg-[#ffdc00] text-black" : "bg-card text-muted hover:text-ink"
+                        className={`relative h-9 px-2.5 text-xs font-bold transition-colors ${idx ? "border-l border-border" : ""} ${
+                          active ? "text-black" : "text-muted hover:text-ink"
                         }`}
                       >
-                        {label} <span className="tabular-nums opacity-80">{counts[k]}</span>
+                        {label} <span className="tabular-nums opacity-80"><CountNum value={counts[k]} /></span>
                       </button>
                     );
                   })}
@@ -604,12 +610,13 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                       compared ? "border-2 border-[#ffdc00] bg-[#FFFDF2]" : "border-border hover:border-ink/20"
                     } ${item.watchStatus === "passed" ? "opacity-60" : ""} ${
                       highlightId === item.id || justAddedId === item.id ? "motion-highlight" : ""
+                    } ${justAddedId === item.id ? "motion-crossfade" : ""
                     }`}
                   >
-                    <Link href={`/listings/${item.id}`} transitionTypes={[NAV_FORWARD]} className="flex min-w-0 flex-1 gap-3">
+                    <Link href={`/listings/${item.id}`} transitionTypes={[NAV_FORWARD]} className="motion-photo-hover flex min-w-0 flex-1 gap-3">
                       {/* 詳細の1枚目の写真とつながって見える（View Transitions。非対応ならふつうに切り替わる） */}
                       <SharedElement name={vtName("photo", item.id)}>
-                        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-border bg-background sm:h-24 sm:w-24">
+                        <div className="motion-photo-zoom relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-border bg-background sm:h-24 sm:w-24">
                           {thumb ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={thumb} alt="" className="h-full w-full object-cover" />
@@ -797,4 +804,10 @@ function AvailabilityBadge({ value }: { value: ArchiveRecord["availability"] }) 
     return <span className="rounded bg-ended px-1.5 py-0.5 text-[10px] font-bold text-white">終了</span>;
   }
   return <span className="rounded bg-border px-1.5 py-0.5 text-[10px] font-bold text-muted">不明</span>;
+}
+
+/** 件数を 0 からふわっと数え上げて出す（最初の表示と、増減した時。視差効果を減らす設定なら即表示） */
+function CountNum({ value }: { value: number }) {
+  const shown = useCountUp(value, { duration: 600, animateInitial: true });
+  return <>{Math.round(shown)}</>;
 }

@@ -1,9 +1,13 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { AuthNotice } from "@/components/auth-notice";
 import { SiteHeader } from "@/components/site-header";
 import { clerkEnabled } from "@/lib/account";
 import { MotionBoot } from "@/lib/motion/motion-boot";
+import { NavProgress } from "@/lib/motion/nav-progress";
+import { PageTransition } from "@/lib/motion/page-transition";
+import { ToastHost } from "@/lib/motion/toast";
 import { JsonLd, buildSiteJsonLd } from "@/components/json-ld";
 import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/legal";
 import "./globals.css";
@@ -53,11 +57,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const enabled = clerkEnabled();
   const inner = (
     <>
+      <Suspense fallback={null}>
+        <NavProgress />
+      </Suspense>
       <AuthNotice />
       <SiteHeader />
       <div className="site-shell mx-auto flex min-h-[calc(100vh-4rem)] max-w-4xl flex-col px-4 py-6 sm:px-6 sm:py-8">
-        <main className="min-w-0 w-full flex-1">{children}</main>
+        <main className="min-w-0 w-full flex-1">
+          <PageTransition>{children}</PageTransition>
+        </main>
       </div>
+      <ToastHost />
     </>
   );
   return (

@@ -10,7 +10,7 @@ import { LandingLineFlow } from "@/components/landing-line-flow";
 import { MockHeroCard, MockList, PromoPriceDemo, SAMPLE_ACTIVE, SamplePhoto } from "@/components/landing-mocks";
 import { LoginOptions } from "@/components/login-options";
 import { Wordmark } from "@/components/wordmark";
-import { Reveal, Stagger } from "@/lib/motion";
+import { HeroHeading, Reveal, SectionReveal, Stagger } from "@/lib/motion";
 import { guardOnceClick } from "@/lib/once-click";
 
 const YELLOW = "#ffdc00";
@@ -67,11 +67,10 @@ export function LandingPage() {
             <p className="text-xs font-bold tracking-[0.12em]" style={{ color: "#B45309" }}>
               落札や掲載終了の前に · ヤフオク・メルカリ・PayPayフリマ・ジモティー対応
             </p>
-            <h1 className="mt-2 text-[1.7rem] leading-snug font-extrabold tracking-tight text-ink sm:text-4xl">
-              気になった出品を、
-              <br />
-              消える前に残す。
-            </h1>
+            {/* 見出しは行ごとに下からふわっと（CSSだけで動くので JS を待たない） */}
+            <HeroHeading className="mt-2 text-[1.7rem] leading-snug font-extrabold tracking-tight text-ink sm:text-4xl">
+              {"気になった出品を、\n消える前に残す。"}
+            </HeroHeading>
             <p className="mt-3 max-w-xl text-sm leading-7 text-ink/85 sm:text-base">
               オークションやフリマの出品は、落札や掲載終了で見られなくなります。URLを残すと、価格も写真も、自分のアカウントに残ります。
             </p>
@@ -306,7 +305,8 @@ export function LandingPage() {
 
       {/* アカウントに残るもの（6カード） */}
       <section className="rounded-3xl border border-[#F3E5AB] px-4 py-8 sm:px-7" style={{ background: "#FFF8D6" }}>
-        <div className="mx-auto max-w-6xl">
+        {/* 見出し→カードの順に、画面に入るたび段階的に出る */}
+        <SectionReveal as="div" className="mx-auto max-w-6xl">
           <h2 className="text-lg font-bold text-ink">アカウントに残るもの</h2>
           <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
             {kept.map(([title, body, Icon]) => (
@@ -328,7 +328,7 @@ export function LandingPage() {
               </li>
             ))}
           </ul>
-        </div>
+        </SectionReveal>
       </section>
 
       {/* 残る（出品中 → 落札・掲載終了） */}
@@ -379,7 +379,7 @@ export function LandingPage() {
 
       {/* 料金・保存上限・保存期間 */}
       <section className="rounded-3xl border border-border bg-white px-4 py-6 sm:px-7">
-        <div className="mx-auto max-w-6xl">
+        <SectionReveal as="div" className="mx-auto max-w-6xl">
           <h2 className="text-base font-bold text-ink">料金・保存について</h2>
           <dl className="mt-3 grid gap-3 text-xs leading-6 sm:grid-cols-3">
             <div className="rounded-2xl border border-border bg-[#FAF7F2] p-3.5">
@@ -395,7 +395,7 @@ export function LandingPage() {
               <dd className="mt-1 text-muted">自動確認は毎朝1回です。元ページが削除済み・非公開の場合は取得できないことがあります。</dd>
             </div>
           </dl>
-        </div>
+        </SectionReveal>
       </section>
 
       {/* よくある質問 */}

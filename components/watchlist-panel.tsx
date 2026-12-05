@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useExit, useFlipList } from "@/lib/motion";
 import {
   buildWatchSearchLinks,
   countMatchingRecords,
@@ -78,14 +79,16 @@ export function WatchlistPanel({ listings }: Props) {
     }
   }
 
+  // 消した行はふっと消えて、残りが transform で詰まる
+  const listRef = useRef<HTMLUListElement>(null);
+  useFlipList(listRef, rules.map((r) => r.id));
+  const exit = useExit<string>({ onDone: (id) => setRules((prev) => prev.filter((r) => r.id !== id)) });
+
   async function onDelete(id: string) {
     setBusy(true);
     try {
       const res = await fetch(`/api/watchlist?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (res.ok) {
-        const data = (await res.json()) as { rules?: WatchRule[] };
-        setRules(Array.isArray(data.rules) ? data.rules : rules.filter((r) => r.id !== id));
-      }
+      if (res.ok) exit.remove(id);
     } finally {
       setBusy(false);
     }
@@ -154,13 +157,15 @@ export function WatchlistPanel({ listings }: Props) {
         {error && <p className="mt-2 text-xs font-bold text-red-700">{error}</p>}
 
         {!loading && rules.length > 0 && (
-          <ul className="mt-3 space-y-2">
+          <ul ref={listRef} className="mt-3 space-y-2">
             {rules.map((rule) => {
               const links = buildWatchSearchLinks(rule);
               const matched = countMatchingRecords(rule, listings);
               return (
                 <li
                   key={rule.id}
+                  data-flip-id={rule.id}
+                  {...exit.itemProps(rule.id)}
                   className="rounded-xl border border-border bg-background/70 px-3.5 py-2.5 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">

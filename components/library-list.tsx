@@ -8,7 +8,7 @@ import { readCompare, writeCompare } from "@/lib/compare";
 import { SOURCE_TABS, WATCH_STATUS_LABELS, matchesQuery, sourceCounts, type SourceFilter } from "@/lib/library-filter";
 import { DEFAULT_SORT, SORT_PRESETS, presetIdOf, sortListings, type SortState } from "@/lib/library-sort";
 import { LibraryPager } from "@/components/library-pager";
-import { CheckMark, Collapse, NAV_FORWARD, SharedElement, Stagger, useCountUp, useFlipList, vtName } from "@/lib/motion";
+import { CheckMark, Collapse, FloatingField, NAV_FORWARD, SaveButton, SharedElement, Stagger, useCountUp, useExit, useFlipList, vtName } from "@/lib/motion";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, parsePageSize, type PageSize } from "@/lib/library-page";
 import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
 import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
@@ -164,10 +164,14 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
     }
   }
 
-  async function onAddSubmit(event: React.FormEvent) {
-    event.preventDefault();
+  // 「おく」ボタン（SaveButton）から呼ぶ。失敗は throw して、ボタンに「保存できませんでした」を出す
+  async function addListing() {
     const target = addUrl.trim();
-    if (!target || addBusy) return;
+    if (addBusy) return;
+    if (!target) {
+      setAddError("出品ページのURLを入れてください。");
+      throw new Error("empty");
+    }
     setAddBusy(true);
     setAddMessage(null);
     setAddError(null);
@@ -181,7 +185,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
       const data = (await response.json()) as ArchiveResponse;
       if (data.status === "error") {
         setAddError(data.message || "保存できませんでした。");
-        return;
+        throw new Error("archive-error");
       }
       const note = data.status === "ended" ? "（終了済みとして保存）" : "";
       setAddMessage(`保存しました${note}: ${data.record?.title || data.record?.id}`);
@@ -193,21 +197,32 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
       }
       router.refresh();
       if (data.record?.id) {
-        router.push(`/listings/${data.record.id}`);
+        const id = data.record.id;
+        // チェックが描かれるのを少しだけ見せてから詳細へ
+        window.setTimeout(() => router.push(`/listings/${id}`), 450);
       }
-    } catch {
-      setAddError("通信に失敗しました。もう一度試してください。");
+    } catch (e) {
+      if (!(e instanceof Error && (e.message === "archive-error" || e.message === "empty"))) {
+        setAddError("通信に失敗しました。もう一度試してください。");
+      }
+      throw e;
     } finally {
       setAddBusy(false);
     }
   }
 
+  // 消すカードはふっと薄れて消え、残りのカードが transform で詰まる（useExit → useFlipList）
+  const exit = useExit<string>({
+    onDone: (id) => setListings((prev) => prev.filter((item) => item.id !== id)),
+  });
+
   async function remove(id: string) {
     if (!confirm("このメモを消しますか？")) return;
     setBusyId(id);
     try {
-      await fetch(`/api/library/${id}`, { method: "DELETE" });
-      setListings((prev) => prev.filter((item) => item.id !== id));
+      const res = await fetch(`/api/library/${id}`, { method: "DELETE" });
+      if (!res.ok) return;
+      exit.remove(id);
       const nextCmp = compareIds.filter((c) => c !== id);
       setCompareIds(nextCmp);
       writeCompare(nextCmp);
@@ -335,32 +350,40 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
       {/* 高さ＋フェードで開閉（中身は小さめのフォームだけ） */}
       <Collapse open={showAdd}>
         <form
-          onSubmit={onAddSubmit}
+          onSubmit={(e) => e.preventDefault()}
           className="rounded-2xl border border-[#F3E5AB] bg-[#FFF8D6]/60 p-4 shadow-xs sm:p-5"
         >
-          <label htmlFor="yahoo-url" className="mb-2 block text-sm font-bold text-ink">
-            出品ページのURL（ヤフオク・PayPayフリマ・ジモティー・メルカリ）
-          </label>
-          <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
-            <input
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
+            {/* フォーカスでラベルが上に浮く。エラーの時は小さく震える */}
+            <FloatingField
               id="yahoo-url"
               type="url"
-              required
+              label="出品ページのURL"
+              hint="ヤフオク・PayPayフリマ・ジモティー・メルカリに対応"
+              error={addError || undefined}
               value={addUrl}
-              onChange={(e) => setAddUrl(e.target.value)}
-              placeholder="ヤフオク・PayPayフリマ・ジモティー・メルカリのURL"
-              className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-white px-3 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-[#ffdc00]"
+              onChange={(e) => {
+                setAddUrl(e.target.value);
+                if (addError) setAddError(null);
+              }}
+              wrapperClassName="min-w-0 flex-1"
+              className="rounded-lg border border-border bg-white text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-[#ffdc00]"
               inputMode="url"
               autoCapitalize="off"
               autoCorrect="off"
             />
-            <button
+            {/* 押す→「おくっています」→チェック。Enter での送信もこのボタンの click になる */}
+            <SaveButton
               type="submit"
-              disabled={addBusy}
-              className="h-11 shrink-0 rounded-lg bg-[#ffdc00] px-6 text-sm font-extrabold text-black shadow-xs hover:bg-[#f5c400] disabled:opacity-60"
+              onClick={(e) => {
+                e.preventDefault();
+                return addListing();
+              }}
+              labels={{ saving: "おくっています", done: "おきました" }}
+              className="h-14 shrink-0 rounded-lg bg-[#ffdc00] px-6 text-sm font-extrabold text-black shadow-xs hover:bg-[#f5c400]"
             >
-              {addBusy ? "おくっています…" : "おく"}
-            </button>
+              おく
+            </SaveButton>
           </div>
           {addMessage && (
             <p className="mt-3 flex items-center gap-1.5 text-sm font-bold text-live">
@@ -368,7 +391,6 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
               {addMessage}
             </p>
           )}
-          {addError && <p className="mt-3 text-sm font-medium text-ended">{addError}</p>}
           <p className="mt-3 text-xs leading-relaxed text-muted">
             出品が生きているうちにURLを貼ると、タイトル・価格・写真などをメモとして残します。各アプリの共有からLINEの「おく」へ送ることもできます。
           </p>
@@ -606,7 +628,8 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                   <li
                     key={item.id}
                     data-flip-id={item.id}
-                    className={`oku-card-press motion-lift flex min-w-0 gap-3 rounded-2xl border bg-card p-3 shadow-sm sm:p-4 ${
+                    {...exit.itemProps(item.id)}
+                    className={`motion-card-lift flex min-w-0 gap-3 rounded-2xl border bg-card p-3 shadow-sm sm:p-4 ${
                       compared ? "border-2 border-[#ffdc00] bg-[#FFFDF2]" : "border-border hover:border-ink/20"
                     } ${item.watchStatus === "passed" ? "opacity-60" : ""} ${
                       highlightId === item.id || justAddedId === item.id ? "motion-highlight" : ""

@@ -8,6 +8,8 @@ import { MotionBoot } from "@/lib/motion/motion-boot";
 import { NavProgress } from "@/lib/motion/nav-progress";
 import { PageTransition } from "@/lib/motion/page-transition";
 import { ToastHost } from "@/lib/motion/toast";
+import { BackToTop } from "@/lib/motion/back-to-top";
+import { ScrollTint } from "@/lib/motion/scroll-tint";
 import { JsonLd, buildSiteJsonLd } from "@/components/json-ld";
 import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/legal";
 import "./globals.css";
@@ -68,6 +70,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </main>
       </div>
       <ToastHost />
+      {/* スクロールで画面の色味がほんの少し黄色寄りに（重ねた層の opacity だけ。JS なし） */}
+      <ScrollTint from="#ffdc00" to="#ffb800" max={0.035} layer="front" />
+      <BackToTop
+        style={
+          {
+            "--motion-totop-bottom": "84px",
+            "--motion-totop-bg": "#0f1419",
+            "--motion-totop-fg": "#ffdc00",
+          } as import("react").CSSProperties
+        }
+      />
     </>
   );
   return (

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { readCompare, writeCompare } from "@/lib/compare";
+import { NAV_FORWARD, SharedElement, vtName } from "@/lib/motion";
 import { COMPARE_ROWS, bestIds } from "@/lib/compare-rows";
 import type { ArchiveRecord } from "@/lib/types";
 
@@ -75,8 +76,10 @@ export function CompareScreen() {
               const thumb = first?.key ? `/api/photo/${record.id}/0` : first?.url;
               return (
                 <div key={record.id} className="min-w-0 border-b border-l border-border p-2 sm:p-3">
-                  <Link href={`/listings/${record.id}`} className="block min-w-0">
-                    <div className="relative aspect-[4/3] overflow-hidden rounded-lg border-b-2 border-[#ffdc00] bg-background">
+                  <Link href={`/listings/${record.id}`} transitionTypes={[NAV_FORWARD]} className="motion-photo-hover block min-w-0">
+                    {/* 詳細の1枚目の写真とつながって大きくなる（一覧と同じ名前。比較と一覧は別の画面なので重ならない） */}
+                    <SharedElement name={vtName("photo", record.id)}>
+                    <div className="motion-photo-zoom relative aspect-[4/3] overflow-hidden rounded-lg border-b-2 border-[#ffdc00] bg-background">
                       {thumb && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={thumb} alt="" className="size-full object-cover" />
@@ -90,6 +93,7 @@ export function CompareScreen() {
                         </span>
                       )}
                     </div>
+                    </SharedElement>
                     <p className="mt-1.5 line-clamp-2 text-[13px] font-bold leading-snug break-words text-ink">
                       {record.title}
                     </p>

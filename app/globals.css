@@ -83,3 +83,15 @@ body:has([data-wide-page]) .site-shell {
   }
 }
 
+
+/* おくのトップ見出し：1行目は最初から見えていて、位置だけ少し動く（LCP を遅らせない）。2行目以降は共通の motion-hero-in のまま */
+@keyframes oku-hero-rise {
+  from {
+    transform: translate3d(0, 0.35em, 0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .motion-hero-heading > .motion-hero-piece:first-child {
+    animation-name: oku-hero-rise;
+  }
+}

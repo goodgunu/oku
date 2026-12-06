@@ -297,7 +297,8 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
   }
 
   return (
-    <div className="space-y-4">
+    // 比較バーが出ている間は、バーの高さ分の余白を下に足して、フッターのリンクが隠れないようにする
+    <div className={`space-y-4 ${compareIds.length > 0 || compareMode ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : ""}`}>
       {/* 上部バー: タイトル・件数 ＋ アクションボタン（＋ URLから直接追加 / 使い方（LINE）） */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#ffdc00] pb-2.5">
         <div className="flex items-baseline gap-2">

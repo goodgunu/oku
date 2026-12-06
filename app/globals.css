@@ -95,3 +95,11 @@ body:has([data-wide-page]) .site-shell {
     animation-name: oku-hero-rise;
   }
 }
+
+/* トップへ戻る：スマホ幅では左下へ。右端の「比べる」チェックやカードの操作にかからないように */
+@media (max-width: 639px) {
+  .motion-totop {
+    right: auto;
+    left: max(16px, env(safe-area-inset-left));
+  }
+}

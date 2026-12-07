@@ -1,5 +1,6 @@
 import { detectEndingSoonEvent, eventsToQueue, folderFromRecordPath, getNotifySettings, queueEventsForPath, sendDigests, type DigestReport, type NotifySettings } from "@/lib/notify";
 import { checkDue, priceHistoryAfter } from "@/lib/price-history";
+import { classifyFetchOutcome, confirmNotFoundEnded, jstDateKey, type CheckOutcome } from "@/lib/check-failure";
 import { fetchListing } from "@/lib/sources";
 import { listAllStoredRecords, writeStoredRecord } from "@/lib/store";
 import type { ArchiveRecord, ParsedListing } from "@/lib/types";
@@ -43,24 +44,60 @@ export function applyRefreshResult(
   };
 }
 
+function clearCheckFails<T extends ArchiveRecord>(record: T): T {
+  const next = { ...record };
+  delete next.checkFailCount;
+  delete next.checkFailKind;
+  delete next.notFoundDates;
+  return next;
+}
+
+/** 取得結果を保存データに反映する。一時的な失敗では終了にしない */
+export function applyCheckOutcome(record: ArchiveRecord, outcome: CheckOutcome, nowIso: string): ArchiveRecord {
+  if (outcome.kind === "ok" || outcome.kind === "ended") {
+    return clearCheckFails(applyRefreshResult(record, outcome.listing, nowIso));
+  }
+  if (outcome.kind === "not_found") {
+    const { dates, ended } = confirmNotFoundEnded(record.notFoundDates, jstDateKey(nowIso));
+    if (ended) {
+      const next = clearCheckFails({
+        ...record,
+        updatedAt: nowIso,
+        lastCheckedAt: nowIso,
+        checkAttemptAt: nowIso,
+        availability: "ended",
+        endedAt: record.endedAt || nowIso,
+        finalPriceYen: record.finalPriceYen ?? record.priceYen ?? null,
+        finalPriceLabel: record.finalPriceLabel || record.priceLabel,
+      });
+      next.notFoundDates = dates;
+      return next;
+    }
+    return {
+      ...record,
+      checkAttemptAt: nowIso,
+      checkFailCount: (record.checkFailCount ?? 0) + 1,
+      checkFailKind: "not_found",
+      notFoundDates: dates,
+    };
+  }
+  return {
+    ...record,
+    checkAttemptAt: nowIso,
+    checkFailCount: (record.checkFailCount ?? 0) + 1,
+    checkFailKind: outcome.kind,
+  };
+}
+
 export async function refreshStoredListing(record: ArchiveRecord, nowIso = new Date().toISOString()): Promise<ArchiveRecord> {
   if (!record.sourceUrl || !/^https?:\/\//i.test(record.sourceUrl)) {
     return record;
   }
   try {
-    const { parsed } = await fetchListing(record.sourceUrl);
-    if (parsed.status === "error") {
-      return {
-        ...record,
-        checkAttemptAt: nowIso,
-      };
-    }
-    return applyRefreshResult(record, parsed.listing, nowIso);
+    const out = await fetchListing(record.sourceUrl);
+    return applyCheckOutcome(record, classifyFetchOutcome(out), nowIso);
   } catch {
-    return {
-      ...record,
-      checkAttemptAt: nowIso,
-    };
+    return applyCheckOutcome(record, { kind: "transient", httpStatus: 0 }, nowIso);
   }
 }
 

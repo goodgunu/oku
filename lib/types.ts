@@ -60,6 +60,11 @@ export type ArchiveRecord = {
   updatedAt: string;
   lastCheckedAt?: string;
   checkAttemptAt?: string;
+  /** 連続して取得に失敗した回数（成功または明示的な終了で消す） */
+  checkFailCount?: number;
+  checkFailKind?: "transient" | "not_found" | "parse_error";
+  /** 404/410 を確認した日付（JST YYYY-MM-DD）。別の日に2回以上で終了扱い */
+  notFoundDates?: string[];
   availability: Availability;
   title: string;
   priceYen: number | null;

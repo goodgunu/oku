@@ -39,6 +39,20 @@ export async function fetchHtml(url: string, allowedHosts: string[]): Promise<Ht
   if (!hostAllowed(finalHost, allowedHosts)) {
     return { ok: false, httpStatus: 502, message: "出品ページを取得できませんでした。" };
   }
+  if (!response.ok) {
+    const status = response.status;
+    if (status === 404 || status === 410) {
+      return { ok: false, httpStatus: status, message: "出品ページが見つかりませんでした。" };
+    }
+    if (status === 429 || status === 408 || status >= 500) {
+      return {
+        ok: false,
+        httpStatus: status,
+        message: "出品ページを今は取得できませんでした。しばらくしてからもう一度試してください。",
+      };
+    }
+    return { ok: false, httpStatus: status, message: "出品ページを取得できませんでした。" };
+  }
   const html = await response.text();
   if (html.length > 3_000_000) {
     return { ok: false, httpStatus: 502, message: "ページが大きすぎて保存できませんでした。" };

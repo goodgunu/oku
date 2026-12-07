@@ -11,6 +11,7 @@ import { ShareXSheet, XIcon } from "@/components/share-x-sheet";
 import { SpecChip } from "@/components/spec-chip";
 import { TagEditor } from "@/components/tag-editor";
 import { BidLimitField } from "@/components/bid-limit-field";
+import { NotifyThresholdCard } from "@/components/notify-threshold-card";
 import { formatYen } from "@/lib/format";
 import { AnimatedPrice, CheckMark, NAV_BACK, showToast, useInView, usePop, vtName } from "@/lib/motion";
 import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
@@ -87,7 +88,7 @@ export function ListingDetail({
     ...(listing.prefecture ? [listing.prefecture] : []),
   ];
 
-  async function patch(fields: Omit<Partial<ArchiveRecord>, "bidLimitYen"> & { bidLimitYen?: number | null }, noticeText?: string): Promise<boolean> {
+  async function patch(fields: Omit<Partial<ArchiveRecord>, "bidLimitYen" | "notifyMinDropYen"> & { bidLimitYen?: number | null; notifyMinDropYen?: number | null }, noticeText?: string): Promise<boolean> {
     setSavingMemo(true);
     setSavedNotice("");
     let ok = false;
@@ -393,6 +394,13 @@ export function ListingDetail({
           bidLimitYen={listing.bidLimitYen}
           disabled={savingMemo}
           onSave={(value) => patch({ bidLimitYen: value }, value == null ? "入札上限を消しました" : "入札上限を保存しました")}
+        />
+
+        <NotifyThresholdCard
+          value={listing.notifyMinDropYen}
+          favorite={listing.favorite}
+          disabled={savingMemo}
+          onSave={(value) => patch({ notifyMinDropYen: value }, "値下げ通知の条件を保存しました")}
         />
 
         {chips.length > 0 && (

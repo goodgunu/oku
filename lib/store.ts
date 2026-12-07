@@ -143,6 +143,7 @@ export function listingToRecord(listing: ParsedListing, existing?: ArchiveRecord
     ...(existing?.favorite ? { favorite: existing.favorite } : {}),
     ...(existing?.tags?.length ? { tags: existing.tags } : {}),
     ...(existing?.bidLimitYen != null ? { bidLimitYen: existing.bidLimitYen } : {}),
+    ...(existing?.notifyMinDropYen != null ? { notifyMinDropYen: existing.notifyMinDropYen } : {}),
     watchStatus: existing?.watchStatus || "watching",
   };
 }

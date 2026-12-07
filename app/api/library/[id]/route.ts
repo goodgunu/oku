@@ -3,6 +3,7 @@ import { deleteRecord, getRecord, putRecord } from "@/lib/store";
 import { isListingId } from "@/lib/sources";
 import { normalizeTags } from "@/lib/tags";
 import { parseBidLimitYen } from "@/lib/bid-limit";
+import { sanitizeNotifyMinDropYen } from "@/lib/notify-threshold";
 import type { ArchiveRecord, MemoEntry, ParsedPhoto, WatchStatus } from "@/lib/types";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -87,6 +88,11 @@ export async function PATCH(request: Request, context: Ctx) {
     }
     if (parsed == null) delete next.bidLimitYen;
     else next.bidLimitYen = parsed;
+  }
+  if ("notifyMinDropYen" in body) {
+    const yen = sanitizeNotifyMinDropYen((body as { notifyMinDropYen?: unknown }).notifyMinDropYen);
+    if (yen != null) next.notifyMinDropYen = yen;
+    else delete next.notifyMinDropYen;
   }
   if (body.availability === "live" || body.availability === "ended" || body.availability === "unknown") {
     next.availability = body.availability;

@@ -1,7 +1,9 @@
 import { formatYen } from "@/lib/format";
 import { linkedLineUserId } from "@/lib/line-link";
 import { type LineLink } from "@/lib/line-link";
-import { deleteAppJson, listLineLinkNames, listNotifyQueueFolders, readAppJson, writeAppJson } from "@/lib/store";
+import { deleteAppJson, listLineLinkNames, listNotifyQueueFolders, listRecords, readAppJson, writeAppJson } from "@/lib/store";
+import { similarSearchUrl } from "@/lib/similar";
+import { effectiveMinDropYen, sanitizeNotifyMinDropYen } from "@/lib/notify-threshold";
 import type { ArchiveRecord } from "@/lib/types";
 import { normalizeAccountKey, safeLineUserId, userFolder } from "@/lib/account";
 
@@ -14,6 +16,8 @@ export type NotifyEvent =
       toPrice: string;
       deltaText: string;
       dropYen?: number;
+      minDropYen?: number;
+      bidLimitYen?: number;
       at: string;
     }
   | {
@@ -21,6 +25,7 @@ export type NotifyEvent =
       listingId: string;
       name: string;
       price: string;
+      similarUrl?: string;
       at: string;
     }
   | {
@@ -128,7 +133,8 @@ export function filterEventsForSettings(
 ): NotifyEvent[] {
   return events.filter((ev) => {
     if (ev.kind === "drop") {
-      return extractDropYen(ev) >= settings.minDropYen;
+      const threshold = effectiveMinDropYen(ev.minDropYen, settings);
+      return extractDropYen(ev) >= threshold;
     }
     if (ev.kind === "ending_soon") {
       return settings.remindEndingHours > 0;
@@ -207,6 +213,23 @@ export function isFavoriteListing(record: Pick<ArchiveRecord, "favorite"> | null
   return record?.favorite === true;
 }
 
+/** 文面と出品ごとの条件に使う情報を、保存記録から足す */
+export function enrichNotifyEvents(record: ArchiveRecord, events: NotifyEvent[]): NotifyEvent[] {
+  const minDropYen = sanitizeNotifyMinDropYen(record.notifyMinDropYen);
+  const similar = similarSearchUrl(record);
+  return events.map((ev) => {
+    if (ev.kind === "drop") {
+      return {
+        ...ev,
+        ...(minDropYen != null ? { minDropYen } : {}),
+        ...(record.bidLimitYen != null ? { bidLimitYen: record.bidLimitYen } : {}),
+      };
+    }
+    if (ev.kind === "ended" && similar) return { ...ev, similarUrl: similar };
+    return ev;
+  });
+}
+
 /** 値下げ・終了を検知したあと、お気に入りの出品だけ待ち行列に乗せる。 */
 export function eventsToQueue(
   before: ArchiveRecord,
@@ -214,7 +237,7 @@ export function eventsToQueue(
   nowIso = new Date().toISOString(),
 ): NotifyEvent[] {
   if (!isFavoriteListing(after) && !isFavoriteListing(before)) return [];
-  return detectEvents(before, after, nowIso);
+  return enrichNotifyEvents(after, detectEvents(before, after, nowIso));
 }
 
 export function mergeEvents(existing: NotifyEvent[], incoming: NotifyEvent[]): NotifyEvent[] {
@@ -245,7 +268,63 @@ function jstDateParts(now = new Date()): { dateKey: string; label: string } {
   return { dateKey: `${y}-${pad(m)}-${pad(d)}`, label: `${m}月${d}日` };
 }
 
-export function digestText(events: NotifyEvent[], baseUrl: string, now = new Date()): string | null {
+export function nextStepLine(ev: NotifyEvent): string {
+  if (ev.kind === "drop") {
+    if (ev.bidLimitYen != null) return `次は：入札上限（${formatYen(ev.bidLimitYen)}）と比べてみよう`;
+    return "次は：入札上限と比べてみよう";
+  }
+  if (ev.kind === "ending_soon") return "次は：終了時刻を確認しよう";
+  if (ev.kind === "ended" && ev.similarUrl) return `次は：似た出品を探そう ${ev.similarUrl}`;
+  return "次は：似た出品を探そう";
+}
+
+export type WeeklyRecap = { dropCount: number; dropYen: number; endedCount: number };
+
+export function isMondayInTokyo(now: Date): boolean {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", weekday: "short" }).format(now) === "Mon";
+}
+
+const WEEK_MS = 7 * 86_400_000;
+
+/** お気に入り出品の、過去7日の値下げ（条件に合うもの）と終了の件数。別の日の小さな値下げは足し合わせない */
+export function weeklyRecap(records: ReadonlyArray<ArchiveRecord>, prefs: { minDropYen: number }, now: Date): WeeklyRecap {
+  const since = now.getTime() - WEEK_MS;
+  const recap: WeeklyRecap = { dropCount: 0, dropYen: 0, endedCount: 0 };
+  for (const record of records) {
+    if (record.favorite !== true) continue;
+    const threshold = effectiveMinDropYen(record.notifyMinDropYen, prefs);
+    const history = record.priceHistory ?? [];
+    let listingDrop = 0;
+    for (let i = 1; i < history.length; i += 1) {
+      const at = Date.parse(history[i].at);
+      if (!(at > since && at <= now.getTime())) continue;
+      const before = history[i - 1].priceYen;
+      const after = history[i].priceYen;
+      if (before == null || after == null || after >= before) continue;
+      const drop = before - after;
+      if (drop > 0 && drop >= threshold) listingDrop += drop;
+    }
+    if (listingDrop > 0) {
+      recap.dropCount += 1;
+      recap.dropYen += listingDrop;
+    }
+    const endedAt = Date.parse(record.endedAt || "");
+    if (record.availability === "ended" && endedAt > since && endedAt <= now.getTime()) recap.endedCount += 1;
+  }
+  return recap;
+}
+
+export function recapLines(recap: WeeklyRecap): string[] {
+  const lines = ["【先週のまとめ】"];
+  if (!recap.dropCount && !recap.endedCount) {
+    return [...lines, "お気に入りの出品に、大きな変化はありませんでした。"];
+  }
+  if (recap.dropCount) lines.push(`値下げ ${recap.dropCount}件・合計${formatYen(recap.dropYen)}`);
+  if (recap.endedCount) lines.push(`終了 ${recap.endedCount}件`);
+  return lines;
+}
+
+export function digestText(events: NotifyEvent[], baseUrl: string, now = new Date(), recap?: WeeklyRecap | null): string | null {
   if (events.length === 0) return null;
   const { label } = jstDateParts(now);
   const drops = events.filter((e): e is Extract<NotifyEvent, { kind: "drop" }> => e.kind === "drop");
@@ -256,7 +335,7 @@ export function digestText(events: NotifyEvent[], baseUrl: string, now = new Dat
   if (drops.length > 0) {
     lines.push("", `【値下げ】${drops.length}件`);
     for (const ev of drops.slice(0, MAX_LINES_PER_GROUP)) {
-      lines.push(`・${ev.name}`, `　${ev.fromPrice} → ${ev.toPrice}（${ev.deltaText}）`);
+      lines.push(`・${ev.name}`, `　${ev.fromPrice} → ${ev.toPrice}（${ev.deltaText}）`, `　${nextStepLine(ev)}`);
     }
     if (drops.length > MAX_LINES_PER_GROUP) lines.push(`　ほか${drops.length - MAX_LINES_PER_GROUP}件`);
   }
@@ -264,7 +343,7 @@ export function digestText(events: NotifyEvent[], baseUrl: string, now = new Dat
   if (endingSoon.length > 0) {
     lines.push("", `【まもなく終了】${endingSoon.length}件`);
     for (const ev of endingSoon.slice(0, MAX_LINES_PER_GROUP)) {
-      lines.push(`・${ev.name}${ev.price ? `（${ev.price}）` : ""}`, `　終了目安: ${ev.endsAtLabel}`);
+      lines.push(`・${ev.name}${ev.price ? `（${ev.price}）` : ""}`, `　終了目安: ${ev.endsAtLabel}`, `　${nextStepLine(ev)}`);
     }
     if (endingSoon.length > MAX_LINES_PER_GROUP) lines.push(`　ほか${endingSoon.length - MAX_LINES_PER_GROUP}件`);
   }
@@ -272,10 +351,12 @@ export function digestText(events: NotifyEvent[], baseUrl: string, now = new Dat
   if (ended.length > 0) {
     lines.push("", `【終了】${ended.length}件`);
     for (const ev of ended.slice(0, MAX_LINES_PER_GROUP)) {
-      lines.push(`・${ev.name}${ev.price ? `（${ev.price}）` : ""}`);
+      lines.push(`・${ev.name}${ev.price ? `（${ev.price}）` : ""}`, `　${nextStepLine(ev)}`);
     }
     if (ended.length > MAX_LINES_PER_GROUP) lines.push(`　ほか${ended.length - MAX_LINES_PER_GROUP}件`);
   }
+
+  if (recap) lines.push("", ...recapLines(recap));
 
   const cleanBase = baseUrl.replace(/\/$/, "");
   lines.push("", `保存した出品を見る`, `${cleanBase}/`);
@@ -486,7 +567,12 @@ export async function sendDigests(opts: {
       continue;
     }
     const filtered = filterEventsForSettings(doc.events, settings);
-    const text = digestText(filtered, opts.baseUrl, now);
+    let recap: WeeklyRecap | null = null;
+    if (isMondayInTokyo(now) && filtered.length > 0) {
+      const records = await listRecords(folder).catch(() => []);
+      recap = weeklyRecap(records, settings, now);
+    }
+    const text = digestText(filtered, opts.baseUrl, now, recap);
     if (!text) {
       await deleteAppJson(key);
       continue;

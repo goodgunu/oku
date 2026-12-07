@@ -96,6 +96,8 @@ export type ArchiveRecord = {
   tags?: string[];
   /** 自分で書いた入札上限（円）。無い・古い保存データは未設定 */
   bidLimitYen?: number;
+  /** この出品だけの「○円以上下がったときだけLINE通知」（円。無いときは共通設定） */
+  notifyMinDropYen?: number;
 };
 
 export type ParseResult =

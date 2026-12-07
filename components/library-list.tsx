@@ -380,6 +380,15 @@ export function LibraryList({
   const hasExtraFilter =
     statusFilter !== "all" || sourceFilter !== "all" || favoritesOnly || activeWatchOnly || Boolean(activeTag) || Boolean(query.trim());
 
+  function clearFilters() {
+    setStatusFilter("all");
+    setSourceFilter("all");
+    setFavoritesOnly(false);
+    setWatchOnly(false);
+    setTagFilter(null);
+    setQuery("");
+  }
+
   function exportCsv() {
     const target = shown.length > 0 ? shown : listings;
     if (target.length === 0) return;
@@ -533,10 +542,10 @@ export function LibraryList({
       )}
 
       {listings.length === 0 ? (
-        <div className="rounded-2xl border border-[#F3E5AB] bg-[#FFF8D6]/60 px-5 py-6 text-left">
-          <p className="text-sm font-extrabold text-ink">まずは気になる出品を1件残してみましょう</p>
+        <div className="rounded-2xl border border-[#F3E5AB] bg-[#FFF8D6]/60 px-5 py-6 text-left" data-empty="none">
+          <p className="text-sm font-extrabold text-ink">保存した出品はまだありません</p>
           <p className="mt-1 text-xs leading-6 text-muted">
-            上の欄にURLを貼って「おく」を押すか、各アプリの共有メニューから公式LINE「おく」に送ると、ここにカードが並びます。
+            まずは気になる出品を1件残してみましょう。上の欄にURLを貼って「おく」を押すか、各アプリの共有メニューから公式LINE「おく」に送ると、ここにカードが並びます。
           </p>
           <ol className="mt-3 grid gap-2 text-xs leading-5 text-ink sm:grid-cols-2">
             <li className="rounded-xl border border-[#F3E5AB] bg-white p-3">
@@ -751,14 +760,7 @@ export function LibraryList({
                     <button
                       type="button"
                       className="font-bold text-ink underline"
-                      onClick={() => {
-                        setStatusFilter("all");
-                        setSourceFilter("all");
-                        setFavoritesOnly(false);
-                        setWatchOnly(false);
-                        setTagFilter(null);
-                        setQuery("");
-                      }}
+                      onClick={clearFilters}
                     >
                       絞り込みを解除
                     </button>
@@ -772,8 +774,16 @@ export function LibraryList({
           </div>
 
           {shown.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-card px-5 py-8 text-center text-sm text-muted">
-              条件に合う出品はありません。絞り込みを変えてみてください。
+            <div className="rounded-2xl border border-dashed border-border bg-card px-5 py-8 text-center" data-empty="filtered">
+              <p className="text-sm font-extrabold text-ink">条件に合う出品がありません</p>
+              <p className="mt-1 text-xs leading-6 text-muted">キーワードや絞り込みを変えるか、一度解除して一覧に戻ってみてください。</p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#ffdc00] px-5 text-sm font-bold text-black hover:bg-[#f5c400]"
+              >
+                絞り込みを解除
+              </button>
             </div>
           ) : (
             <div ref={listTopRef} className="min-w-0 scroll-mt-3" data-library="paged">

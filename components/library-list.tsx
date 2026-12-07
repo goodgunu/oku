@@ -25,6 +25,7 @@ import { explainSaveError } from "@/lib/save-error";
 import { AddToHomeGuide } from "@/components/add-to-home-guide";
 import { TagEditor } from "@/components/tag-editor";
 import { formatSavingsSinceSave, priceChange, savingsSinceSave, sinceSave } from "@/lib/price-history";
+import { formatMonthlySpendLine, monthlySpend } from "@/lib/purchase";
 import { sourceLabel } from "@/lib/source-labels";
 import type { ArchiveRecord } from "@/lib/types";
 
@@ -554,6 +555,8 @@ export function LibraryList({
   const totalsLine = totalsParts.join(" ／ ");
   const savings = savingsSinceSave(shown);
   const savingsLine = formatSavingsSinceSave(savings);
+  const spendRows = monthlySpend(listings);
+  const spendLine = formatMonthlySpendLine(spendRows);
   const selectedSum = formatPriceSum(sumPrices(listings.filter((item) => effectiveSelected.includes(item.id))));
 
   return (
@@ -616,6 +619,7 @@ export function LibraryList({
         </p>
       ) : null}
       {totalsLine ? <p className="text-xs font-bold tabular-nums text-ink/80">{totalsLine}</p> : null}
+      {spendLine ? <p className="text-xs font-bold tabular-nums text-ink/80">{spendLine}</p> : null}
 
       {/* 折りたたみ URL 追加フォーム */}
       {/* 高さ＋フェードで開閉（中身は小さめのフォームだけ） */}
@@ -1070,6 +1074,11 @@ export function LibraryList({
                               {WATCH_STATUS_LABELS[item.watchStatus]}
                             </span>
                           )}
+                          {item.paidYen != null ? (
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                              支払 {item.paidYen.toLocaleString("ja-JP")}円
+                            </span>
+                          ) : null}
                           {effectiveConditionRank(item) ? (
                             <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-700">
                               {CONDITION_RANK_LABELS[effectiveConditionRank(item)!]}

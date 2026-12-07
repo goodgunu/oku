@@ -146,6 +146,8 @@ export function listingToRecord(listing: ParsedListing, existing?: ArchiveRecord
     ...(existing?.notifyMinDropYen != null ? { notifyMinDropYen: existing.notifyMinDropYen } : {}),
     ...(existing?.targetPriceYen != null ? { targetPriceYen: existing.targetPriceYen } : {}),
     ...(existing?.conditionRank ? { conditionRank: existing.conditionRank } : {}),
+    ...(existing?.paidYen != null ? { paidYen: existing.paidYen } : {}),
+    ...(existing?.purchasedAt ? { purchasedAt: existing.purchasedAt } : {}),
     watchStatus: existing?.watchStatus || "watching",
   };
 }

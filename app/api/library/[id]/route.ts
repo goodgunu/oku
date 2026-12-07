@@ -4,6 +4,7 @@ import { isListingId } from "@/lib/sources";
 import { normalizeTags } from "@/lib/tags";
 import { parseTargetPriceYen } from "@/lib/target-price";
 import { parseConditionRank } from "@/lib/condition-rank";
+import { parsePaidYen, parsePurchasedAt } from "@/lib/purchase";
 import { parseBidLimitYen } from "@/lib/bid-limit";
 import { sanitizeNotifyMinDropYen } from "@/lib/notify-threshold";
 import type { ArchiveRecord, MemoEntry, ParsedPhoto, WatchStatus } from "@/lib/types";
@@ -111,6 +112,22 @@ export async function PATCH(request: Request, context: Ctx) {
     }
     if (parsed == null) delete next.conditionRank;
     else next.conditionRank = parsed;
+  }
+  if ("paidYen" in body) {
+    const parsed = parsePaidYen((body as { paidYen?: unknown }).paidYen);
+    if (parsed === "invalid") {
+      return Response.json({ message: "支払った金額は1円以上の整数で入力してください。" }, { status: 400 });
+    }
+    if (parsed == null) delete next.paidYen;
+    else next.paidYen = parsed;
+  }
+  if ("purchasedAt" in body) {
+    const parsed = parsePurchasedAt((body as { purchasedAt?: unknown }).purchasedAt);
+    if (parsed === "invalid") {
+      return Response.json({ message: "購入日を正しく入力してください。" }, { status: 400 });
+    }
+    if (parsed == null) delete next.purchasedAt;
+    else next.purchasedAt = parsed;
   }
   if (body.availability === "live" || body.availability === "ended" || body.availability === "unknown") {
     next.availability = body.availability;

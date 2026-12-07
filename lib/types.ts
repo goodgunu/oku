@@ -104,6 +104,10 @@ export type ArchiveRecord = {
   targetPriceYen?: number;
   /** 自分で付けた状態ランク。無いときは condition の文言から推定する */
   conditionRank?: ConditionRank;
+  /** 実際に支払った金額（円）。家計メモ用。無い・古い保存データは未設定 */
+  paidYen?: number;
+  /** 買った日（JST の YYYY-MM-DD）。無い・古い保存データは未設定 */
+  purchasedAt?: string;
 };
 
 export type ParseResult =

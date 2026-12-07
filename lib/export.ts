@@ -1,6 +1,7 @@
 import { endedPriceHeading, formatDateTimeJst, formatElapsedDays, formatEndedDate, formatYen } from "@/lib/format";
 import { sourceLabel } from "@/lib/source-labels";
 import { conditionRankLabel, effectiveConditionRank } from "@/lib/condition-rank";
+import { formatPurchasedDate } from "@/lib/purchase";
 import type { ArchiveRecord, WatchStatus } from "@/lib/types";
 
 const WATCH_LABELS: Record<WatchStatus, string> = {
@@ -52,6 +53,8 @@ export function buildListingsCsv(records: ReadonlyArray<ArchiveRecord>): string 
     "最終巡回チェック",
     "検討ステータス",
     "状態ランク",
+    "支払額",
+    "購入日",
     "お気に入り",
     "メモ",
     "タグ",
@@ -90,6 +93,8 @@ export function buildListingsCsv(records: ReadonlyArray<ArchiveRecord>): string 
         formatDateTimeJst(item.lastCheckedAt) ?? "",
         WATCH_LABELS[item.watchStatus || "watching"],
         conditionRankLabel(effectiveConditionRank(item)),
+        item.paidYen != null ? item.paidYen : "",
+        item.purchasedAt ? formatPurchasedDate(item.purchasedAt) : "",
         item.favorite ? "★" : "",
         memoText,
         (item.tags ?? []).join(" / "),
@@ -151,10 +156,12 @@ export function buildPrintableHtml(records: ReadonlyArray<ArchiveRecord>, nowIso
                 ${elapsed ? `<span class="badge">${escapeHtml(elapsed.label)}</span>` : ""}
                 ${item.favorite ? `<span class="badge badge-fav">お気に入り</span>` : ""}
                 <span class="badge">${escapeHtml(WATCH_LABELS[item.watchStatus || "watching"])}</span>
+                ${effectiveConditionRank(item) ? `<span class="badge">${escapeHtml(conditionRankLabel(effectiveConditionRank(item)))}</span>` : ""}
               </div>
               <h2>${escapeHtml(item.title)}</h2>
               <p class="price">${escapeHtml(priceHeading)}：<strong>${escapeHtml(priceValue)}</strong>${endedDate ? ` <span class="muted">（終了日 ${escapeHtml(endedDate)}）</span>` : ""}</p>
               <p class="meta">保存日：${escapeHtml(jstDateOnly(item.savedAt) || "—")}${item.seller ? ` ／ 出品者：${escapeHtml(item.seller)}` : ""}${item.bidCount != null ? ` ／ 入札：${item.bidCount}件` : ""}</p>
+              ${item.paidYen != null ? `<p class="memo">家計メモ：${escapeHtml(formatYen(item.paidYen))}${item.purchasedAt ? `（${escapeHtml(formatPurchasedDate(item.purchasedAt))}）` : ""}</p>` : ""}
               ${memoText ? `<p class="memo">メモ：${escapeHtml(memoText)}</p>` : ""}
               ${(item.tags ?? []).length ? `<p class="memo">タグ：${escapeHtml((item.tags ?? []).map((t) => "#" + t).join(" "))}</p>` : ""}
               <p class="url">${escapeHtml(item.sourceUrl)}</p>

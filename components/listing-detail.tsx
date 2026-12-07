@@ -13,6 +13,7 @@ import { TagEditor } from "@/components/tag-editor";
 import { BidLimitField } from "@/components/bid-limit-field";
 import { TargetPriceField } from "@/components/target-price-field";
 import { ConditionRankField } from "@/components/condition-rank-field";
+import { PurchaseMemoField } from "@/components/purchase-memo-field";
 import { NotifyThresholdCard } from "@/components/notify-threshold-card";
 import { formatYen } from "@/lib/format";
 import { AnimatedPrice, CheckMark, NAV_BACK, showToast, useInView, usePop, vtName } from "@/lib/motion";
@@ -93,7 +94,7 @@ export function ListingDetail({
     ...(listing.prefecture ? [listing.prefecture] : []),
   ];
 
-  async function patch(fields: Omit<Partial<ArchiveRecord>, "bidLimitYen" | "notifyMinDropYen" | "targetPriceYen" | "conditionRank"> & { bidLimitYen?: number | null; notifyMinDropYen?: number | null; targetPriceYen?: number | null; conditionRank?: ConditionRank | null }, noticeText?: string): Promise<boolean> {
+  async function patch(fields: Omit<Partial<ArchiveRecord>, "bidLimitYen" | "notifyMinDropYen" | "targetPriceYen" | "conditionRank" | "paidYen" | "purchasedAt"> & { bidLimitYen?: number | null; notifyMinDropYen?: number | null; targetPriceYen?: number | null; conditionRank?: ConditionRank | null; paidYen?: number | null; purchasedAt?: string | null }, noticeText?: string): Promise<boolean> {
     setSavingMemo(true);
     setSavedNotice("");
     let ok = false;
@@ -569,6 +570,25 @@ export function ListingDetail({
           patch(
             { conditionRank: value },
             value == null ? "状態ランクを出品ページの記載に戻しました" : "状態ランクを保存しました",
+          )
+        }
+      />
+
+      <PurchaseMemoField
+        priceYen={effectivePriceYen}
+        finalPriceYen={listing.finalPriceYen}
+        paidYen={listing.paidYen}
+        purchasedAt={listing.purchasedAt}
+        bought={listing.watchStatus === "bought"}
+        disabled={savingMemo}
+        onSave={(value) =>
+          patch(
+            {
+              paidYen: value.paidYen,
+              purchasedAt: value.purchasedAt,
+              ...(value.markBought ? { watchStatus: "bought" } : {}),
+            },
+            value.paidYen == null ? "家計メモを消しました" : "家計メモを保存しました",
           )
         }
       />

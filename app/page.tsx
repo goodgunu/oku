@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { canonicalMetadata } from "@/components/json-ld";
 import { AppFooter } from "@/components/app-footer";
+import { DataControls } from "@/components/data-controls";
 import { LibraryList } from "@/components/library-list";
 import { LineAddCard } from "@/components/line-add-card";
 import { LoginGate } from "@/components/login-gate";
@@ -45,6 +46,7 @@ export default async function HomePage() {
       <div id="line-add-card" className="scroll-mt-4">
         <LineAddCard />
       </div>
+      <DataControls listingCount={listings.length} />
       <AppFooter />
     </div>
   );

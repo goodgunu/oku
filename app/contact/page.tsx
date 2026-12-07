@@ -26,7 +26,7 @@ const CONTACT_TEMPLATES = [
   },
   {
     title: "アカウント削除・退会のご依頼",
-    note: "ご本人確認のうえ、保存データと写真を削除します。",
+    note: "保存データの一括削除はログイン後の画面から行えます。ログインそのものも消したいときにご利用ください。ご本人確認のうえ対応します。",
     subject: "【おく】アカウント削除（退会）のお願い",
     body: "・ログイン方法（LINE／Google／Yahoo! JAPAN ID／X／メール）：\n・登録メールアドレスまたはLINE表示名：\n・削除希望の内容（アカウント全削除／共有ページの削除など）：\n",
   },
@@ -42,7 +42,7 @@ export default function ContactPage() {
   return (
     <LegalPage title="お問い合わせ・運営者情報">
       <p>
-        「おく」に関する不具合のご報告、アカウントやデータの削除依頼、ご要望などはメールにて受け付けています。
+        「おく」に関する不具合のご報告、ログインの削除依頼、ご要望などはメールにて受け付けています。保存データの書き出しや一括削除は、ログイン後の画面からご自身で行えます。
         よくある質問は{" "}
         <Link href="/faq" className="font-bold underline decoration-[#ffdc00] decoration-2 underline-offset-2">
           よくある質問・料金と保存期間

@@ -256,6 +256,20 @@ export async function writeStoredRecord(pathKey: string, record: ArchiveRecord):
   await writeFile(file, JSON.stringify(record, null, 2));
 }
 
+/** 指定プレフィックス配下の保存データを消す（R2 またはローカル .data） */
+export async function deleteStoredPrefix(prefix: string): Promise<void> {
+  if (!prefix || prefix.includes("..")) return;
+  if (isR2Enabled()) {
+    await deleteR2Prefix(prefix).catch(() => undefined);
+    return;
+  }
+  const target = path.join(/*turbopackIgnore: true*/ dataDir(), prefix);
+  const root = path.resolve(dataDir());
+  const resolved = path.resolve(target);
+  if (resolved !== root && !resolved.startsWith(root + path.sep)) return;
+  await rm(resolved, { recursive: true, force: true }).catch(() => undefined);
+}
+
 // --- 共有ページ (/s/[sid]) ---
 type SharePointer = { shareId: string };
 

@@ -6,7 +6,7 @@ import { CONTACT_EMAIL } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "よくある質問・料金と保存期間",
-  description: "おくの料金、保存件数・保存期間、対応するURL、通知の止め方、退会・データ削除、写真の扱いについて。",
+  description: "おくの料金、保存件数・保存期間、対応するURL、通知の止め方、データの書き出しと削除、写真の扱いについて。",
   ...canonicalMetadata("/faq"),
   openGraph: {
     url: "/faq",
@@ -35,8 +35,12 @@ const FAQ_JSON_LD_ITEMS = [
     answer: "特定の出品だけ止めたい場合はお気に入り（♥）を外してください。まとめて止めたい場合はLINE公式アカウントの通知オフまたはブロックで止められます。",
   },
   {
+    question: "保存データを書き出せますか？",
+    answer: "はい。ログイン後の一覧にある「CSV出力」「PDF・印刷用」に加え、ページ下部の「すべて書き出す」から、出品・メモ・タグ・ウォッチをJSONファイルとしてまとめて保存できます。",
+  },
+  {
     question: "退会やデータ削除はどうすればよいですか？",
-    answer: "出品ごとの削除は一覧・詳細ページの「消す」からすぐに行えます。アカウント全体の削除をご希望の場合はお問い合わせメールまでご連絡ください。",
+    answer: "出品ごとの削除は一覧・詳細ページの「消す」から行えます。保存データ一式は、ログイン後の「データの書き出しと削除」から「すべて書き出す」「保存データをすべて消す」でご自身で操作できます。ログインそのもの（Google・LINEなど）も消したい場合は、お問い合わせメールまでご連絡ください。",
   },
 ] as const;
 
@@ -105,17 +109,23 @@ export default function FaqPage() {
         </ul>
       </Section>
 
-      <Section title="退会とデータの削除">
+      <Section title="データの書き出し・退会と削除">
         <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong>書き出す</strong>：一覧の「CSV出力」「PDF・印刷用」のほか、ページ下部の「すべて書き出す」から、保存した出品・メモ・タグ・ウォッチをJSONファイルとしてまとめて保存できます。
+          </li>
           <li>
             <strong>出品ごとに消す</strong>：一覧または詳細ページの「消す」を押すと、その出品のデータと保存済みの写真はすぐに削除されます。
           </li>
           <li>
-            <strong>アカウントと全データを消す（退会）</strong>：現在アプリ内に退会専用ボタンはないため、アカウントごとの削除をご希望の場合は{" "}
+            <strong>保存データをすべて消す</strong>：ログイン後のページ下部「保存データをすべて消す」から、確認の文言を入力すると、出品・写真・メモ・タグ・ウォッチ・共有ページをすぐに削除できます。元に戻せないため、必要なら先に書き出してください。ログインそのもの（Google・LINEなど）は残ります。
+          </li>
+          <li>
+            <strong>ログインも消す（退会）</strong>：ログイン方法自体の削除をご希望の場合は{" "}
             <a href={`mailto:${CONTACT_EMAIL}`} className="font-bold underline decoration-[#ffdc00] decoration-2 underline-offset-2">
               {CONTACT_EMAIL}
             </a>{" "}
-            までご連絡ください。ご本人確認のうえ、保存データを削除します（詳細は{" "}
+            までご連絡ください。ご本人確認のうえ対応します（詳細は{" "}
             <Link href="/privacy" className="font-bold underline decoration-[#ffdc00] decoration-2 underline-offset-2">
               プライバシーポリシー
             </Link>

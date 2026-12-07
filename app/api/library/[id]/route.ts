@@ -3,6 +3,7 @@ import { deleteRecord, getRecord, putRecord } from "@/lib/store";
 import { isListingId } from "@/lib/sources";
 import { normalizeTags } from "@/lib/tags";
 import { parseTargetPriceYen } from "@/lib/target-price";
+import { parseConditionRank } from "@/lib/condition-rank";
 import { parseBidLimitYen } from "@/lib/bid-limit";
 import { sanitizeNotifyMinDropYen } from "@/lib/notify-threshold";
 import type { ArchiveRecord, MemoEntry, ParsedPhoto, WatchStatus } from "@/lib/types";
@@ -102,6 +103,14 @@ export async function PATCH(request: Request, context: Ctx) {
     }
     if (parsed == null) delete next.targetPriceYen;
     else next.targetPriceYen = parsed;
+  }
+  if ("conditionRank" in body) {
+    const parsed = parseConditionRank((body as { conditionRank?: unknown }).conditionRank);
+    if (parsed === "invalid") {
+      return Response.json({ message: "状態ランクの値が正しくありません。" }, { status: 400 });
+    }
+    if (parsed == null) delete next.conditionRank;
+    else next.conditionRank = parsed;
   }
   if (body.availability === "live" || body.availability === "ended" || body.availability === "unknown") {
     next.availability = body.availability;

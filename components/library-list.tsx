@@ -17,6 +17,8 @@ import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
 import { endedPriceHeading, ENDED_STATUS_LABEL, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
 import { compareBidLimit } from "@/lib/bid-limit";
 import { compareTargetPrice } from "@/lib/target-price";
+import { CONDITION_RANK_LABELS, CONDITION_RANKS, effectiveConditionRank } from "@/lib/condition-rank";
+import type { ConditionRank } from "@/lib/types";
 import { formatPriceSum, libraryTotals, sumPrices } from "@/lib/listing-totals";
 import { BULK_SAVE_LIMIT, capBulkUrls, extractListingUrls, formatBulkSaveSummary } from "@/lib/bulk-urls";
 import { explainSaveError } from "@/lib/save-error";
@@ -62,6 +64,7 @@ export function LibraryList({
   const [watchOnly, setWatchOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [conditionRankFilter, setConditionRankFilter] = useState<ConditionRank | null>(null);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareMode, setCompareMode] = useState(false);
@@ -190,12 +193,13 @@ export function LibraryList({
     if (activeWatchOnly && !watchRules.some((rule) => recordMatchesRule(rule, item))) return false;
     if (!matchesQuery(item, query)) return false;
     if (!hasTag(item, activeTag)) return false;
+    if (conditionRankFilter && effectiveConditionRank(item) !== conditionRankFilter) return false;
     return true;
   });
 
   const shown = sortListings(filtered, sort, now);
   // 並べ替え・絞り込み・表示件数が変わったら1ページ目に戻す
-  const pageResetKey = JSON.stringify([query, sourceFilter, statusFilter, favoritesOnly, activeWatchOnly, activeTag, sort, pageSize]);
+  const pageResetKey = JSON.stringify([query, sourceFilter, statusFilter, favoritesOnly, activeWatchOnly, activeTag, conditionRankFilter, sort, pageSize]);
   const [lastResetKey, setLastResetKey] = useState(pageResetKey);
   if (pageResetKey !== lastResetKey) {
     setLastResetKey(pageResetKey);
@@ -495,7 +499,7 @@ export function LibraryList({
   }
 
   const hasExtraFilter =
-    statusFilter !== "all" || sourceFilter !== "all" || favoritesOnly || activeWatchOnly || Boolean(activeTag) || Boolean(query.trim());
+    statusFilter !== "all" || sourceFilter !== "all" || favoritesOnly || activeWatchOnly || Boolean(activeTag) || Boolean(conditionRankFilter) || Boolean(query.trim());
 
   function clearFilters() {
     setStatusFilter("all");
@@ -503,6 +507,7 @@ export function LibraryList({
     setFavoritesOnly(false);
     setWatchOnly(false);
     setTagFilter(null);
+    setConditionRankFilter(null);
     setQuery("");
   }
 
@@ -919,6 +924,33 @@ export function LibraryList({
               </div>
             )}
 
+            {CONDITION_RANKS.some((rank) => listings.some((item) => effectiveConditionRank(item) === rank)) && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="状態ランクで絞る" data-control="condition-rank-filter">
+                <span className="text-[11px] font-bold text-muted">状態</span>
+                {CONDITION_RANKS.map((rank) => {
+                  const count = listings.filter((item) => effectiveConditionRank(item) === rank).length;
+                  if (count === 0) return null;
+                  const active = conditionRankFilter === rank;
+                  return (
+                    <button
+                      key={rank}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setConditionRankFilter(active ? null : rank)}
+                      className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-bold transition-colors ${
+                        active
+                          ? "border-[#ffdc00] bg-[#ffdc00] text-black"
+                          : "border-border bg-card text-muted hover:text-ink"
+                      }`}
+                    >
+                      {CONDITION_RANK_LABELS[rank]}
+                      <span className="tabular-nums opacity-80">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {(hasExtraFilter || compareNotice) && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                 {hasExtraFilter ? (
@@ -1038,6 +1070,11 @@ export function LibraryList({
                               {WATCH_STATUS_LABELS[item.watchStatus]}
                             </span>
                           )}
+                          {effectiveConditionRank(item) ? (
+                            <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-700">
+                              {CONDITION_RANK_LABELS[effectiveConditionRank(item)!]}
+                            </span>
+                          ) : null}
                           {watchRules.length > 0 && (() => {
                             const hits = matchingRuleQueries(watchRules, item);
                             return hits.length > 0 ? (

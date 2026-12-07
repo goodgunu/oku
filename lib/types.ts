@@ -10,6 +10,8 @@ export type PriceKind = "fixed" | "current_bid" | "free";
 export type DetailLevel = "full" | "partial";
 export type Availability = "live" | "ended" | "unknown";
 export type WatchStatus = "watching" | "contacted" | "passed" | "bought";
+/** 自分で付けた状態ランク。出品ページの文言から推定することもある */
+export type ConditionRank = "new" | "like_new" | "no_visible_damage" | "some_damage" | "damaged" | "junk";
 
 export type PricePoint = {
   at: string;
@@ -100,6 +102,8 @@ export type ArchiveRecord = {
   notifyMinDropYen?: number;
   /** この値段まで下がったら、朝のLINEの1通に載せる（円。無い・古い保存データは未設定） */
   targetPriceYen?: number;
+  /** 自分で付けた状態ランク。無いときは condition の文言から推定する */
+  conditionRank?: ConditionRank;
 };
 
 export type ParseResult =

@@ -1,5 +1,6 @@
 import { endedPriceHeading, formatDateTimeJst, formatElapsedDays, formatEndedDate, formatYen } from "@/lib/format";
 import { sourceLabel } from "@/lib/source-labels";
+import { conditionRankLabel, effectiveConditionRank } from "@/lib/condition-rank";
 import type { ArchiveRecord, WatchStatus } from "@/lib/types";
 
 const WATCH_LABELS: Record<WatchStatus, string> = {
@@ -50,6 +51,7 @@ export function buildListingsCsv(records: ReadonlyArray<ArchiveRecord>): string 
     "終了日",
     "最終巡回チェック",
     "検討ステータス",
+    "状態ランク",
     "お気に入り",
     "メモ",
     "タグ",
@@ -87,6 +89,7 @@ export function buildListingsCsv(records: ReadonlyArray<ArchiveRecord>): string 
         endedDate,
         formatDateTimeJst(item.lastCheckedAt) ?? "",
         WATCH_LABELS[item.watchStatus || "watching"],
+        conditionRankLabel(effectiveConditionRank(item)),
         item.favorite ? "★" : "",
         memoText,
         (item.tags ?? []).join(" / "),

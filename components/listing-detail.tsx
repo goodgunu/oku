@@ -12,6 +12,7 @@ import { SpecChip } from "@/components/spec-chip";
 import { TagEditor } from "@/components/tag-editor";
 import { BidLimitField } from "@/components/bid-limit-field";
 import { TargetPriceField } from "@/components/target-price-field";
+import { ConditionRankField } from "@/components/condition-rank-field";
 import { NotifyThresholdCard } from "@/components/notify-threshold-card";
 import { formatYen } from "@/lib/format";
 import { AnimatedPrice, CheckMark, NAV_BACK, showToast, useInView, usePop, vtName } from "@/lib/motion";
@@ -22,7 +23,7 @@ import { classify } from "@/lib/classify";
 import { similarSearchUrl, type AlternativeCandidate, type MarketEstimate } from "@/lib/similar";
 import { sourceLabel } from "@/lib/source-labels";
 import { MERCARI_NOTE } from "@/lib/sources/mercari";
-import type { ArchiveRecord, WatchStatus } from "@/lib/types";
+import type { ArchiveRecord, ConditionRank, WatchStatus } from "@/lib/types";
 
 const WATCH_OPTIONS: WatchStatus[] = ["watching", "contacted", "passed", "bought"];
 
@@ -92,7 +93,7 @@ export function ListingDetail({
     ...(listing.prefecture ? [listing.prefecture] : []),
   ];
 
-  async function patch(fields: Omit<Partial<ArchiveRecord>, "bidLimitYen" | "notifyMinDropYen" | "targetPriceYen"> & { bidLimitYen?: number | null; notifyMinDropYen?: number | null; targetPriceYen?: number | null }, noticeText?: string): Promise<boolean> {
+  async function patch(fields: Omit<Partial<ArchiveRecord>, "bidLimitYen" | "notifyMinDropYen" | "targetPriceYen" | "conditionRank"> & { bidLimitYen?: number | null; notifyMinDropYen?: number | null; targetPriceYen?: number | null; conditionRank?: ConditionRank | null }, noticeText?: string): Promise<boolean> {
     setSavingMemo(true);
     setSavedNotice("");
     let ok = false;
@@ -559,6 +560,18 @@ export function ListingDetail({
           );
         })}
       </div>
+
+      <ConditionRankField
+        condition={listing.condition}
+        conditionRank={listing.conditionRank}
+        disabled={savingMemo}
+        onSave={(value) =>
+          patch(
+            { conditionRank: value },
+            value == null ? "状態ランクを出品ページの記載に戻しました" : "状態ランクを保存しました",
+          )
+        }
+      />
 
       {/* 要点 */}
       <section>

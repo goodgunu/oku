@@ -19,7 +19,7 @@ import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
 import { buildPriceTimeline, endedPriceHeading, ENDED_STATUS_LABEL, formatElapsedDays, formatEndedDate, formatRelativeTime } from "@/lib/format";
 import { priceChange, sinceSave } from "@/lib/price-history";
 import { classify } from "@/lib/classify";
-import { similarSearchUrl, type MarketEstimate } from "@/lib/similar";
+import { similarSearchUrl, type AlternativeCandidate, type MarketEstimate } from "@/lib/similar";
 import { sourceLabel } from "@/lib/source-labels";
 import { MERCARI_NOTE } from "@/lib/sources/mercari";
 import type { ArchiveRecord, WatchStatus } from "@/lib/types";
@@ -29,9 +29,11 @@ const WATCH_OPTIONS: WatchStatus[] = ["watching", "contacted", "passed", "bought
 export function ListingDetail({
   initialListing,
   market = null,
+  alternatives = [],
 }: {
   initialListing: ArchiveRecord;
   market?: MarketEstimate | null;
+  alternatives?: AlternativeCandidate[];
 }) {
   const router = useRouter();
   const [listing, setListing] = useState<ArchiveRecord>(initialListing);
@@ -486,6 +488,34 @@ export function ListingDetail({
             </span>
             ・似た終了済みの出品 {market.count}件から
           </p>
+        </section>
+      )}
+
+      {alternatives.length > 0 && (
+        <section
+          aria-label="代わりの候補"
+          data-card="alternatives"
+          className="space-y-2 rounded-xl border border-border bg-card p-4 shadow-sm"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-bold text-ink">代わりの候補</h2>
+            <span className="text-[11px] text-muted">自分の保存分の、出品中のもの</span>
+          </div>
+          <ul className="space-y-1.5">
+            {alternatives.map((item) => (
+              <li key={item.id}>
+                <Link
+                  href={`/listings/${item.id}`}
+                  className="flex items-baseline justify-between gap-3 rounded-lg px-1 py-1.5 text-sm text-ink hover:bg-background"
+                >
+                  <span className="min-w-0 line-clamp-2 font-bold">{item.title}</span>
+                  <span className="shrink-0 text-xs font-extrabold tabular-nums">
+                    {item.priceLabel && item.priceLabel !== "—" ? item.priceLabel : "価格なし"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

@@ -157,3 +157,60 @@ export function marketEstimate(
   prices.sort((x, y) => x - y);
   return { medianYen: median(prices), minYen: prices[0], maxYen: prices[prices.length - 1], count: prices.length };
 }
+
+export function sharedTitleTokenCount(
+  a: Pick<ArchiveRecord, "title">,
+  b: Pick<ArchiveRecord, "title">,
+): number {
+  const ta = new Set(titleTokens(a.title).map((token) => token.toLowerCase()));
+  let shared = 0;
+  for (const token of titleTokens(b.title)) {
+    if (ta.has(token.toLowerCase())) shared += 1;
+  }
+  return shared;
+}
+
+export type AlternativeCandidate = {
+  id: string;
+  title: string;
+  priceYen: number | null;
+  priceLabel: string;
+  source: SourceId;
+};
+
+type AlternativeSource = Pick<ArchiveRecord, "id" | "title" | "category" | "availability" | "priceYen" | "priceLabel" | "source">;
+
+/**
+ * 掲載が終わった出品の代わりに、自分の保存分から出品中の似たものを探す。
+ * ほかのサイトからは取ってこない。
+ */
+export function alternativeCandidates(
+  target: Pick<ArchiveRecord, "id" | "title" | "category">,
+  records: ReadonlyArray<AlternativeSource>,
+  limit = 5,
+): AlternativeCandidate[] {
+  const found: Array<AlternativeCandidate & { shared: number }> = [];
+  for (const record of records) {
+    if (record.id === target.id) continue;
+    if (record.availability === "ended") continue;
+    if (!isSimilarListing(target, record)) continue;
+    found.push({
+      id: record.id,
+      title: record.title,
+      priceYen: record.priceYen,
+      priceLabel: record.priceLabel,
+      source: record.source,
+      shared: sharedTitleTokenCount(target, record),
+    });
+  }
+  found.sort((a, b) => {
+    if (b.shared !== a.shared) return b.shared - a.shared;
+    const pa = a.priceYen;
+    const pb = b.priceYen;
+    if (pa != null && pb != null && pa !== pb) return pa - pb;
+    if (pa != null && pb == null) return -1;
+    if (pa == null && pb != null) return 1;
+    return 0;
+  });
+  return found.slice(0, limit).map(({ shared: _shared, ...item }) => item);
+}

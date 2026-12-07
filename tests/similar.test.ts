@@ -100,3 +100,20 @@ test("残り時間：24時間未満は赤め（urgent）、それ以上は通常
   assert.equal(formatRemainingTime("bad", now), null);
   assert.equal(formatRemainingTime(at(-1000), now), null);
 });
+
+import { alternativeCandidates } from "../lib/similar";
+
+test("代わりの候補：自分の保存分の出品中だけを、近い言葉が多い順・安い順で出す", () => {
+  const target = { id: "gone", title: "ニコン Z6 ボディ", category: "" };
+  const records = [
+    { id: "gone", title: "ニコン Z6 ボディ", category: "", availability: "ended" as const, priceYen: 1, priceLabel: "1円", source: "mercari" as const },
+    { id: "ended-sib", title: "ニコン Z6 ボディ 別件", category: "", availability: "ended" as const, priceYen: 80000, priceLabel: "80,000円", source: "mercari" as const },
+    { id: "far", title: "キヤノン R6", category: "", availability: "live" as const, priceYen: 10000, priceLabel: "10,000円", source: "mercari" as const },
+    { id: "live-cheap", title: "ニコン Z6 ボディ 中古", category: "", availability: "live" as const, priceYen: 90000, priceLabel: "90,000円", source: "yahoo-auction" as const },
+    { id: "live-dear", title: "ニコン Z6 ボディ 美品", category: "", availability: "live" as const, priceYen: 110000, priceLabel: "110,000円", source: "mercari" as const },
+    { id: "live-more", title: "ニコン Z6 ボディ レンズ キット", category: "", availability: "live" as const, priceYen: 95000, priceLabel: "95,000円", source: "paypay" as const },
+  ];
+  const found = alternativeCandidates(target, records);
+  assert.deepEqual(found.map((item) => item.id), ["live-cheap", "live-more", "live-dear"]);
+  assert.equal(alternativeCandidates(target, records.filter((item) => item.id === "far")).length, 0);
+});

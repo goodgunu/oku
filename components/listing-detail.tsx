@@ -15,14 +15,20 @@ import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
 import { buildPriceTimeline, endedPriceHeading, formatElapsedDays, formatEndedDate } from "@/lib/format";
 import { priceChange } from "@/lib/price-history";
 import { classify } from "@/lib/classify";
-import { similarSearchUrl } from "@/lib/similar";
+import { similarSearchUrl, type MarketEstimate } from "@/lib/similar";
 import { sourceLabel } from "@/lib/source-labels";
 import { MERCARI_NOTE } from "@/lib/sources/mercari";
 import type { ArchiveRecord, WatchStatus } from "@/lib/types";
 
 const WATCH_OPTIONS: WatchStatus[] = ["watching", "contacted", "passed", "bought"];
 
-export function ListingDetail({ initialListing }: { initialListing: ArchiveRecord }) {
+export function ListingDetail({
+  initialListing,
+  market = null,
+}: {
+  initialListing: ArchiveRecord;
+  market?: MarketEstimate | null;
+}) {
   const router = useRouter();
   const [listing, setListing] = useState<ArchiveRecord>(initialListing);
   const [memo, setMemo] = useState(initialListing.memo || "");
@@ -349,6 +355,29 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
           <p className="rounded-lg bg-background px-3 py-2 text-xs text-muted">{MERCARI_NOTE}</p>
         ) : null}
       </div>
+
+      {market && (
+        <section
+          aria-label="落札相場の目安"
+          data-card="market"
+          className="space-y-2 rounded-xl border border-border bg-card p-4 shadow-sm"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-bold text-ink">落札相場の目安</h2>
+            <span className="text-[11px] text-muted">自分の保存履歴から出した目安</span>
+          </div>
+          <p className="flex flex-wrap items-baseline gap-x-2 leading-none">
+            <span className="text-xs font-bold text-muted">中央値</span>
+            <span className="text-2xl font-extrabold tabular-nums text-ink">{formatYen(market.medianYen)}</span>
+          </p>
+          <p className="text-xs text-muted">
+            <span className="tabular-nums">
+              {formatYen(market.minYen)}〜{formatYen(market.maxYen)}
+            </span>
+            ・似た終了済みの出品 {market.count}件から
+          </p>
+        </section>
+      )}
 
       {similarUrl && (
         <a

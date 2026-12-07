@@ -29,3 +29,58 @@ test("サイトごとの検索URLを作る（サイトの検索ページへ飛�
   assert.ok(similarSearchUrl({ title: "冷蔵庫 シャープ", source: "jmty" })!.startsWith("https://jmty.jp/all/sale?keyword="));
   assert.equal(similarSearchUrl({ title: "【美品】", source: "jmty" }), null);
 });
+
+import { isSimilarListing, marketEstimate } from "../lib/similar";
+
+const NOW = Date.parse("2026-12-07T00:00:00Z");
+function rec(id: string, title: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    title,
+    category: "",
+    availability: "ended" as const,
+    endTime: "",
+    finalPriceYen: null as number | null,
+    priceYen: null as number | null,
+    ...extra,
+  };
+}
+
+test("似ているかの判定：言葉2つ以上、またはカテゴリ同じで1つ以上", () => {
+  assert.equal(isSimilarListing({ title: "日産 GT-R R35 リップ" }, { title: "R35 GT-R バンパー" }), true);
+  assert.equal(isSimilarListing({ title: "日産 GT-R" }, { title: "日産 ノート" }), false);
+  assert.equal(
+    isSimilarListing({ title: "日産 GT-R", category: "車パーツ" }, { title: "日産 ノート", category: "車パーツ" }),
+    true,
+  );
+});
+
+test("相場の目安：自分以外の終了済み・似た出品の中央値と幅", () => {
+  const target = { id: "a1", title: "ニコン Z6 ボディ", category: "" };
+  const records = [
+    rec("a1", "ニコン Z6 ボディ", { finalPriceYen: 999999 }), // 自分自身は除く
+    rec("b1", "ニコン Z6 ボディのみ", { finalPriceYen: 100000 }),
+    rec("b2", "【美品】ニコン Z6 レンズ", { finalPriceYen: 120000 }),
+    rec("b3", "Nikon ニコン Z6", { priceYen: 90000 }), // 落札額なし→現在価格
+    rec("b4", "ニコン Z6 ボディ", { availability: "live", finalPriceYen: 1 }), // 出品中は除く
+    rec("b5", "キヤノン R6", { finalPriceYen: 150000 }), // 似ていない
+    rec("b6", "ニコン Z6 ボディ", { finalPriceYen: null, priceYen: null }), // 価格なし
+  ];
+  assert.deepEqual(marketEstimate(target, records, NOW), { medianYen: 100000, minYen: 90000, maxYen: 120000, count: 3 });
+});
+
+test("偶数件は真ん中2つの平均。終了時刻が過ぎたものも終了扱い", () => {
+  const target = { id: "x", title: "iPhone 15 Pro 256GB", category: "" };
+  const records = [
+    rec("1", "iPhone 15 Pro 128GB", { finalPriceYen: 100 }),
+    rec("2", "iPhone 15 Pro Max", { finalPriceYen: 200 }),
+    rec("3", "iPhone 15 Pro", { availability: "unknown", endTime: "2026-12-01T00:00:00Z", priceYen: 301 }),
+    rec("4", "iPhone 15 Pro ケース", { finalPriceYen: 400 }),
+  ];
+  assert.equal(marketEstimate(target, records, NOW)?.medianYen, 251);
+});
+
+test("3件に満たないときは出さない", () => {
+  const target = { id: "x", title: "iPhone 15 Pro", category: "" };
+  assert.equal(marketEstimate(target, [rec("1", "iPhone 15 Pro", { finalPriceYen: 1 }), rec("2", "iPhone 15 Pro", { finalPriceYen: 2 })], NOW), null);
+});

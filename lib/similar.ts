@@ -96,3 +96,64 @@ export function similarSearchUrl(record: Pick<ArchiveRecord, "title" | "source">
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+export type MarketEstimate = {
+  medianYen: number;
+  minYen: number;
+  maxYen: number;
+  count: number;
+};
+
+type MarketRecord = Pick<
+  ArchiveRecord,
+  "id" | "title" | "category" | "availability" | "endTime" | "finalPriceYen" | "priceYen"
+>;
+
+function endedPrice(r: MarketRecord, now: number): number | null {
+  const ended = r.availability === "ended" || (r.endTime ? Date.parse(r.endTime) <= now : false);
+  if (!ended) return null;
+  const price = r.finalPriceYen ?? r.priceYen;
+  return typeof price === "number" && Number.isFinite(price) && price > 0 ? price : null;
+}
+
+/**
+ * 2つの出品が似ているか。
+ * タイトルの意味のある言葉が2つ以上同じ、または
+ * カテゴリが同じでタイトルの言葉が1つ以上同じなら「似ている」とみなす。
+ */
+export function isSimilarListing(
+  a: Pick<ArchiveRecord, "title" | "category">,
+  b: Pick<ArchiveRecord, "title" | "category">,
+): boolean {
+  const ta = new Set(titleTokens(a.title).map((t) => t.toLowerCase()));
+  let shared = 0;
+  for (const t of titleTokens(b.title)) if (ta.has(t.toLowerCase())) shared++;
+  if (shared >= 2) return true;
+  const ca = (a.category || "").trim();
+  return shared >= 1 && ca !== "" && ca === (b.category || "").trim();
+}
+
+function median(sorted: number[]): number {
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
+/** 自分の保存履歴（終了済みで価格があるもの）から、似た出品の相場の目安を出す。3件未満なら null */
+export function marketEstimate(
+  target: Pick<ArchiveRecord, "id" | "title" | "category">,
+  records: MarketRecord[],
+  now: number = Date.now(),
+  minCount = 3,
+): MarketEstimate | null {
+  const prices: number[] = [];
+  for (const r of records) {
+    if (r.id === target.id) continue;
+    const price = endedPrice(r, now);
+    if (price == null) continue;
+    if (!isSimilarListing(target, r)) continue;
+    prices.push(price);
+  }
+  if (prices.length < minCount) return null;
+  prices.sort((x, y) => x - y);
+  return { medianYen: median(prices), minYen: prices[0], maxYen: prices[prices.length - 1], count: prices.length };
+}

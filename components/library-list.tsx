@@ -17,6 +17,7 @@ import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
 import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
 import { compareBidLimit } from "@/lib/bid-limit";
 import { formatPriceSum, libraryTotals, sumPrices } from "@/lib/listing-totals";
+import { explainSaveError } from "@/lib/save-error";
 import { AddToHomeGuide } from "@/components/add-to-home-guide";
 import { TagEditor } from "@/components/tag-editor";
 import { priceChange } from "@/lib/price-history";
@@ -122,6 +123,7 @@ export function LibraryList({
   const [addBusy, setAddBusy] = useState(false);
   const [addMessage, setAddMessage] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
+  const [addErrorNext, setAddErrorNext] = useState<string | null>(null);
   const [pendingSave, setPendingSave] = useState<ArchiveRecord | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -232,12 +234,15 @@ export function LibraryList({
     const target = addUrl.trim();
     if (addBusy) return;
     if (!target) {
-      setAddError("出品ページのURLを入れてください。");
+      const explained = explainSaveError("出品ページのURLを入れてください。");
+      setAddError(explained.title);
+      setAddErrorNext(explained.next);
       throw new Error("empty");
     }
     setAddBusy(true);
     setAddMessage(null);
     setAddError(null);
+    setAddErrorNext(null);
     setPendingSave(null);
     try {
       const response = await fetch("/api/archive", {
@@ -246,9 +251,11 @@ export function LibraryList({
         body: JSON.stringify({ url: target }),
         cache: "no-store",
       });
-      const data = (await response.json()) as ArchiveResponse;
-      if (data.status === "error") {
-        setAddError(data.message || "保存できませんでした。");
+      const data = (await response.json().catch(() => null)) as ArchiveResponse | null;
+      if (!data || data.status === "error") {
+        const explained = explainSaveError(data?.message || "保存できませんでした。", response.status);
+        setAddError(explained.title);
+        setAddErrorNext(explained.next);
         throw new Error("archive-error");
       }
       const existed = Boolean(data.alreadySaved) || listings.some((item) => item.id === data.record?.id);
@@ -268,7 +275,9 @@ export function LibraryList({
       router.refresh();
     } catch (e) {
       if (!(e instanceof Error && (e.message === "archive-error" || e.message === "empty"))) {
-        setAddError("通信に失敗しました。もう一度試してください。");
+        const explained = explainSaveError("通信に失敗しました。もう一度試してください。");
+        setAddError(explained.title);
+        setAddErrorNext(explained.next);
       }
       throw e;
     } finally {
@@ -543,7 +552,7 @@ export function LibraryList({
               value={addUrl}
               onChange={(e) => {
                 setAddUrl(e.target.value);
-                if (addError) setAddError(null);
+                if (addError) { setAddError(null); setAddErrorNext(null); }
               }}
               wrapperClassName="min-w-0 flex-1"
               className="rounded-lg border border-border bg-white text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-[#ffdc00]"
@@ -564,6 +573,12 @@ export function LibraryList({
               おく
             </SaveButton>
           </div>
+          {addErrorNext && (
+            <div className="mt-3 space-y-1 rounded-xl border border-red-200 bg-red-50/80 px-3 py-2.5 text-xs leading-5 text-ink" role="alert">
+              <p className="font-bold text-red-800">{addError}</p>
+              <p>次は：{addErrorNext}</p>
+            </div>
+          )}
           {addMessage && (
             <p className="mt-3 flex items-center gap-1.5 text-sm font-bold text-live">
               <CheckMark size={16} />

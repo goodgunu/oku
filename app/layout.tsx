@@ -10,6 +10,7 @@ import { PageTransition } from "@/lib/motion/page-transition";
 import { ToastHost } from "@/lib/motion/toast";
 import { BackToTop } from "@/lib/motion/back-to-top";
 import { ScrollTint } from "@/lib/motion/scroll-tint";
+import { BackToTopGuard } from "@/components/back-to-top-guard";
 import { JsonLd, buildSiteJsonLd } from "@/components/json-ld";
 import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/legal";
 import "./globals.css";
@@ -72,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <ToastHost />
       {/* スクロールで画面の色味がほんの少し黄色寄りに（重ねた層の opacity だけ。JS なし） */}
       <ScrollTint from="#ffdc00" to="#ffb800" max={0.035} layer="front" />
+      <BackToTopGuard />
       <BackToTop
         style={
           {

@@ -145,6 +145,7 @@ export function NotifySettingCard({ lastCheckedAt = null, checkedCount = 0, tota
 
   return (
     <section
+      id="notify-setting"
       aria-label="LINEでのお知らせ設定と巡回ログ"
       className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:px-5"
     >

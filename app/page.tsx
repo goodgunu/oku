@@ -8,6 +8,7 @@ import { LoginGate } from "@/components/login-gate";
 import { BookmarkletCard } from "@/components/bookmarklet-card";
 import { NotifySettingCard } from "@/components/notify-setting";
 import { WatchlistPanel } from "@/components/watchlist-panel";
+import { FirstRunTourLauncher } from "@/lib/tour/tour-launcher";
 import { SoldHistoryPanel } from "@/components/sold-history-panel";
 import { HouseholdSpendPanel } from "@/components/household-spend-panel";
 import { identity } from "@/lib/current-user";
@@ -50,6 +51,7 @@ export default async function HomePage() {
       </div>
       <DataControls listingCount={listings.length} />
       <AppFooter />
+      <FirstRunTourLauncher site="oku" />
     </div>
   );
 }

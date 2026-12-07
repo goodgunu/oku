@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, ExternalLink, RefreshCw, Share } from "lucide-react";
+import { ArrowLeft, ExternalLink, RefreshCw, Search, Share } from "lucide-react";
 import { DescriptionSection, EquipmentTags } from "@/components/detail-blocks";
 import { PhotoGallery } from "@/components/photo-gallery";
 import { PhotoPicker } from "@/components/photo-picker";
@@ -14,6 +14,8 @@ import { AnimatedPrice, CheckMark, NAV_BACK, showToast, useInView, usePop, vtNam
 import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
 import { buildPriceTimeline, endedPriceHeading, formatElapsedDays, formatEndedDate } from "@/lib/format";
 import { priceChange } from "@/lib/price-history";
+import { classify } from "@/lib/classify";
+import { similarSearchUrl } from "@/lib/similar";
 import { sourceLabel } from "@/lib/source-labels";
 import { MERCARI_NOTE } from "@/lib/sources/mercari";
 import type { ArchiveRecord, WatchStatus } from "@/lib/types";
@@ -47,6 +49,7 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
   const [now] = useState(() => Date.now());
   const elapsed = formatElapsedDays(listing.postedAt, listing.savedAt, now);
   const endedDate = listing.availability === "ended" ? formatEndedDate(listing) : null;
+  const similarUrl = classify(listing, now) === "ended" ? similarSearchUrl(listing) : null;
   const effectivePriceYen = listing.availability === "ended" ? listing.finalPriceYen ?? listing.priceYen : listing.priceYen;
   const effectivePriceLabel = listing.availability === "ended" ? listing.finalPriceLabel || listing.priceLabel : listing.priceLabel;
   const photos = listing.photos.map((photo, index) => ({
@@ -346,6 +349,22 @@ export function ListingDetail({ initialListing }: { initialListing: ArchiveRecor
           <p className="rounded-lg bg-background px-3 py-2 text-xs text-muted">{MERCARI_NOTE}</p>
         ) : null}
       </div>
+
+      {similarUrl && (
+        <a
+          href={similarUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-control="similar-search"
+          className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-bold text-ink shadow-sm hover:bg-background"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Search className="size-4" aria-hidden="true" />
+            {sourceLabel(listing.source)}で似た出品を探す
+          </span>
+          <ExternalLink className="size-3.5 text-muted" aria-hidden="true" />
+        </a>
+      )}
 
       {/* 検討ステータス（のこす同様のピル型セグメント） */}
       <div

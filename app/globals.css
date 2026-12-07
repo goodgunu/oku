@@ -105,7 +105,8 @@ body:has([data-wide-page]) .site-shell {
 }
 
 /* 一番下付近では「トップへ戻る」を隠す（フッターや最後のボタンに重ねない）。動きは opacity と transform だけ */
-html[data-totop-hide] .motion-totop {
+html[data-totop-hide] .motion-totop,
+html[data-select-mode] .motion-totop {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

@@ -6,11 +6,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { classify, countByFilter, type Filter } from "@/lib/classify";
 import { readCompare, writeCompare } from "@/lib/compare";
 import { SOURCE_TABS, WATCH_STATUS_LABELS, matchesQuery, sourceCounts, type SourceFilter } from "@/lib/library-filter";
+import type { BulkAction } from "@/lib/bulk";
 import { hasTag, tagsInUse } from "@/lib/tags";
 import { matchingRuleQueries, recordMatchesRule, type WatchRule } from "@/lib/watchlist-shared";
 import { DEFAULT_SORT, SORT_PRESETS, presetIdOf, sortListings, type SortState } from "@/lib/library-sort";
 import { LibraryPager } from "@/components/library-pager";
-import { CheckMark, Collapse, FloatingField, NAV_FORWARD, SaveButton, SharedElement, Stagger, useCountUp, useExit, useFlipList, vtName } from "@/lib/motion";
+import { CheckMark, Collapse, FloatingField, NAV_FORWARD, SaveButton, SharedElement, Stagger, showToast, useCountUp, useExit, useFlipList, vtName } from "@/lib/motion";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, parsePageSize, type PageSize } from "@/lib/library-page";
 import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
 import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
@@ -57,6 +58,9 @@ export function LibraryList({
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareMode, setCompareMode] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [compareNotice, setCompareNotice] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
   // ページ分け: 表示件数はこのブラウザに覚える。今のページは ?page= に残す
@@ -268,6 +272,65 @@ export function LibraryList({
     }).catch(() => undefined);
   }
 
+  const shownIdSet = new Set(shown.map((s) => s.id));
+  // 絞り込みで見えなくなった出品は、まとめ操作の対象にしない
+  const effectiveSelected = selectedIds.filter((id) => shownIdSet.has(id));
+
+  // 選択モード中は、まとめ操作バーに重ならないよう「トップへ戻る」を隠す
+  useEffect(() => {
+    if (!selectMode) return;
+    const root = document.documentElement;
+    root.setAttribute("data-select-mode", "");
+    return () => root.removeAttribute("data-select-mode");
+  }, [selectMode]);
+
+  function toggleSelected(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  function exitSelectMode() {
+    setSelectMode(false);
+    setSelectedIds([]);
+  }
+
+  async function runBulk(action: BulkAction) {
+    const ids = effectiveSelected;
+    if (ids.length === 0 || bulkBusy) return;
+    if (action === "delete" && !confirm(`選んだ${ids.length}件を消しますか？元に戻せません。`)) return;
+    setBulkBusy(true);
+    try {
+      const res = await fetch("/api/library/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ids }),
+      });
+      if (!res.ok) {
+        showToast("まとめての操作ができませんでした");
+        return;
+      }
+      const data = (await res.json()) as { done?: string[]; failed?: string[] };
+      const done = Array.isArray(data.done) ? data.done : [];
+      const failed = Array.isArray(data.failed) ? data.failed : [];
+      if (action === "delete") {
+        for (const id of done) exit.remove(id);
+        const nextCmp = compareIds.filter((c) => !done.includes(c));
+        setCompareIds(nextCmp);
+        writeCompare(nextCmp);
+      } else {
+        const fav = action === "favorite";
+        setListings((prev) => prev.map((r) => (done.includes(r.id) ? { ...r, favorite: fav || undefined } : r)));
+      }
+      setSelectedIds(failed);
+      const verb = action === "delete" ? "消しました" : action === "favorite" ? "お気に入りに入れました" : "お気に入りから外しました";
+      showToast(failed.length > 0 ? `${done.length}件を${verb}（${failed.length}件はできませんでした）` : `${done.length}件を${verb}`);
+      if (action === "delete") router.refresh();
+    } catch {
+      showToast("通信に失敗しました");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   function toggleCompare(id: string) {
     setCompareNotice(null);
     if (compareIds.includes(id)) {
@@ -324,7 +387,7 @@ export function LibraryList({
 
   return (
     // 比較バーが出ている間は、バーの高さ分の余白を下に足して、フッターのリンクが隠れないようにする
-    <div className={`space-y-4 ${compareIds.length > 0 || compareMode ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : ""}`}>
+    <div className={`space-y-4 ${compareIds.length > 0 || compareMode || selectMode ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : ""}`}>
       {/* 上部バー: タイトル・件数 ＋ アクションボタン（＋ URLから直接追加 / 使い方（LINE）） */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#ffdc00] pb-2.5">
         <div className="flex items-baseline gap-2">
@@ -564,6 +627,18 @@ export function LibraryList({
 
                 <button
                   type="button"
+                  aria-pressed={selectMode}
+                  data-control="select-mode"
+                  onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+                  className={`inline-flex h-9 items-center gap-1 rounded-lg border px-3 text-xs font-bold transition ${
+                    selectMode ? "border-ink bg-ink text-white" : "border-border bg-card text-muted hover:text-ink"
+                  }`}
+                >
+                  {selectMode ? "選択をやめる" : "選択"}
+                </button>
+
+                <button
+                  type="button"
                   aria-pressed={compareMode || compareIds.length > 0}
                   onClick={() => setCompareMode((v) => !v)}
                   className={`inline-flex h-9 items-center gap-1 rounded-lg border px-3 text-xs font-bold transition ${
@@ -701,12 +776,26 @@ export function LibraryList({
                     data-flip-id={item.id}
                     {...exit.itemProps(item.id)}
                     className={`motion-card-lift flex min-w-0 gap-3 rounded-2xl border bg-card p-3 shadow-sm sm:p-4 ${
-                      compared ? "border-2 border-[#ffdc00] bg-[#FFFDF2]" : "border-border hover:border-ink/20"
+                      compared || (selectMode && selectedIds.includes(item.id))
+                        ? "border-2 border-[#ffdc00] bg-[#FFFDF2]"
+                        : "border-border hover:border-ink/20"
                     } ${item.watchStatus === "passed" ? "opacity-60" : ""} ${
                       highlightId === item.id || justAddedId === item.id ? "motion-highlight" : ""
                     } ${justAddedId === item.id ? "motion-crossfade" : ""
                     }`}
                   >
+                    {selectMode && (
+                      <label className="-ml-1 flex min-h-11 w-9 shrink-0 cursor-pointer items-center justify-center self-center">
+                        <span className="sr-only">「{item.title}」を選ぶ</span>
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(item.id)}
+                          onChange={() => toggleSelected(item.id)}
+                          className="size-5 accent-black"
+                          data-control="select-item"
+                        />
+                      </label>
+                    )}
                     <Link href={`/listings/${item.id}`} transitionTypes={[NAV_FORWARD]} className="motion-photo-hover flex min-w-0 flex-1 gap-3">
                       {/* 詳細の1枚目の写真とつながって見える（View Transitions。非対応ならふつうに切り替わる） */}
                       <SharedElement name={vtName("photo", item.id)}>
@@ -871,8 +960,65 @@ export function LibraryList({
       {/* ホーム画面に追加する案内（ログイン後・折りたたみ＆非表示可） */}
       <AddToHomeGuide appName="おく" variant="app" />
 
+      {/* 下部固定のまとめ操作バー（選択モード中） */}
+      {selectMode && (
+        <div className="motion-crossfade fixed inset-x-0 bottom-3 z-30 mx-auto max-w-lg px-4" data-control="bulk-bar">
+          <div className="rounded-2xl border border-black/20 bg-ink px-4 py-3 text-xs font-bold text-white shadow-lg">
+            <div className="flex items-center justify-between gap-3">
+              <span aria-live="polite">
+                {effectiveSelected.length > 0 ? `${effectiveSelected.length}件を選択中` : "カードの左のチェックで選びます"}
+              </span>
+              <span className="flex items-center gap-3">
+                <button
+                  type="button"
+                  className="text-white/80 underline hover:text-white"
+                  onClick={() =>
+                    setSelectedIds((prev) => {
+                      const pageIds = paged.items.map((p) => p.id);
+                      const allOn = pageIds.every((id) => prev.includes(id));
+                      return allOn ? prev.filter((id) => !pageIds.includes(id)) : [...new Set([...prev, ...pageIds])];
+                    })
+                  }
+                >
+                  このページ全部
+                </button>
+                <button type="button" className="text-white/80 underline hover:text-white" onClick={exitSelectMode}>
+                  完了
+                </button>
+              </span>
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={bulkBusy || effectiveSelected.length === 0}
+                onClick={() => void runBulk("favorite")}
+                className="min-h-10 rounded-full bg-[#ffdc00] px-3.5 text-xs font-extrabold text-black hover:bg-[#f5c400] disabled:opacity-40"
+              >
+                ♥ お気に入りに入れる
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy || effectiveSelected.length === 0}
+                onClick={() => void runBulk("unfavorite")}
+                className="min-h-10 rounded-full bg-white/15 px-3.5 text-xs font-bold text-white hover:bg-white/25 disabled:opacity-40"
+              >
+                ♡ 外す
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy || effectiveSelected.length === 0}
+                onClick={() => void runBulk("delete")}
+                className="min-h-10 rounded-full bg-red-600 px-3.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-40"
+              >
+                まとめて消す
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 下部固定の比較バー */}
-      {(compareIds.length > 0 || compareMode) && (
+      {(compareIds.length > 0 || compareMode) && !selectMode && (
         <div className="motion-crossfade fixed inset-x-0 bottom-3 z-30 mx-auto max-w-md px-4">
           <div className="flex items-center justify-between gap-3 rounded-full border border-black/20 bg-ink px-4 py-2.5 text-xs font-bold text-white shadow-lg">
             <span>

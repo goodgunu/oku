@@ -20,7 +20,7 @@ import { formatPriceSum, libraryTotals, sumPrices } from "@/lib/listing-totals";
 import { explainSaveError } from "@/lib/save-error";
 import { AddToHomeGuide } from "@/components/add-to-home-guide";
 import { TagEditor } from "@/components/tag-editor";
-import { priceChange } from "@/lib/price-history";
+import { priceChange, sinceSave } from "@/lib/price-history";
 import { sourceLabel } from "@/lib/source-labels";
 import type { ArchiveRecord } from "@/lib/types";
 
@@ -902,6 +902,7 @@ export function LibraryList({
                 const first = item.photos[0];
                 const thumb = first?.key ? `/api/photo/${item.id}/0` : first?.url;
                 const change = priceChange(item);
+                const saved = sinceSave(item);
                 const compared = compareIds.includes(item.id);
                 const remaining = item.availability === "live" ? formatRemainingTime(item.endTime, now) : null;
                 const elapsed = formatElapsedDays(item.postedAt, item.savedAt, now);
@@ -997,7 +998,7 @@ export function LibraryList({
                               }`}
                             >
                               {change.direction === "down" ? "↓ " : "↑ "}
-                              {change.deltaText}
+                              {change.sinceSaveLabel}
                             </span>
                           )}
                         </div>
@@ -1024,6 +1025,18 @@ export function LibraryList({
                             ) : null}
                             {item.bidCount != null ? (
                               <span className="text-xs font-medium text-muted">入札 {item.bidCount}件</span>
+                            ) : null}
+                            {saved ? (
+                              <span
+                                className={`text-[11px] font-bold ${
+                                  saved.deltaYen < 0 ? "text-emerald-800" : saved.deltaYen > 0 ? "text-amber-900" : "text-muted"
+                                }`}
+                              >
+                                保存時 {saved.firstLabel}
+                                {saved.deltaYen !== 0
+                                  ? `（${saved.deltaYen < 0 ? "−" : "+"}${Math.abs(saved.deltaYen).toLocaleString("ja-JP")}円）`
+                                  : ""}
+                              </span>
                             ) : null}
                           </p>
                         ) : item.availability === "ended" && endedDate ? (

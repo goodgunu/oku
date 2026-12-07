@@ -1,4 +1,4 @@
-import { formatYen } from "@/lib/format";
+import { endedPriceHeading, formatYen } from "@/lib/format";
 import type { ArchiveRecord, PricePoint } from "@/lib/types";
 
 const MAX_POINTS = 90;
@@ -36,30 +36,87 @@ export function priceHistoryAfter(
   return [...history, { at: now, priceLabel, priceYen }].slice(-MAX_POINTS);
 }
 
+export type SinceSaveSource = Pick<
+  ArchiveRecord,
+  "priceHistory" | "priceLabel" | "priceYen" | "availability" | "finalPriceYen" | "finalPriceLabel" | "source" | "bidCount"
+>;
+
+export type SinceSave = {
+  firstYen: number;
+  lastYen: number;
+  /** いま（または終了時）の価格 − 保存時の価格。マイナスなら安くなった */
+  deltaYen: number;
+  firstLabel: string;
+  lastLabel: string;
+  latestHeading: string;
+};
+
+/** 保存時の最初の価格と、いま（終了なら最終価格）の差額 */
+export function sinceSave(record: SinceSaveSource): SinceSave | null {
+  const points = (record.priceHistory ?? []).filter((p) => p.priceYen != null);
+  if (points.length === 0) return null;
+  const first = points[0];
+  if (first.priceYen == null) return null;
+
+  const isEnded = record.availability === "ended";
+  let lastYen = isEnded ? record.finalPriceYen ?? record.priceYen : record.priceYen;
+  let lastLabel = isEnded ? record.finalPriceLabel || record.priceLabel : record.priceLabel;
+  if (lastYen == null) {
+    const last = points[points.length - 1];
+    lastYen = last.priceYen;
+    lastLabel = last.priceLabel;
+  }
+  if (lastYen == null) return null;
+
+  const firstLabel = first.priceLabel && first.priceLabel !== "—" ? first.priceLabel : formatYen(first.priceYen);
+  const toLabel = lastLabel && lastLabel !== "—" ? lastLabel : formatYen(lastYen);
+  return {
+    firstYen: first.priceYen,
+    lastYen,
+    deltaYen: lastYen - first.priceYen,
+    firstLabel,
+    lastLabel: toLabel,
+    latestHeading: isEnded ? endedPriceHeading(record) : "いま",
+  };
+}
+
+export function formatSinceSaveLabel(deltaYen: number): string | null {
+  if (deltaYen === 0) return null;
+  const abs = formatYen(Math.abs(deltaYen));
+  return deltaYen < 0 ? `保存時から ${abs}安い` : `保存時から ${abs}高い`;
+}
+
+export function formatSinceSaveDetail(change: SinceSave): string {
+  if (change.deltaYen === 0) {
+    return `保存時 ${change.firstLabel} → ${change.latestHeading} ${change.lastLabel}（変動なし）`;
+  }
+  const sign = change.deltaYen < 0 ? "−" : "+";
+  return `保存時 ${change.firstLabel} → ${change.latestHeading} ${change.lastLabel}（${sign}${formatYen(Math.abs(change.deltaYen))}）`;
+}
+
 export type PriceChange = {
   direction: "down" | "up";
   deltaYen: number;
   deltaText: string;
   fromText: string;
   toText: string;
+  sinceSaveLabel: string;
+  sinceSaveDetail: string;
 };
 
-export function priceChange(record: Pick<ArchiveRecord, "priceHistory" | "priceLabel" | "priceYen">): PriceChange | null {
-  const points = (record.priceHistory ?? []).filter((p) => p.priceYen != null);
-  if (points.length < 2) return null;
-  const first = points[0];
-  const last = points[points.length - 1];
-  if (first.priceYen == null || last.priceYen == null) return null;
-  const delta = last.priceYen - first.priceYen;
-  if (delta === 0) return null;
-  const direction = delta < 0 ? "down" : "up";
-  const abs = Math.abs(delta);
+export function priceChange(record: SinceSaveSource): PriceChange | null {
+  const change = sinceSave(record);
+  if (!change || change.deltaYen === 0) return null;
+  const direction = change.deltaYen < 0 ? "down" : "up";
+  const abs = Math.abs(change.deltaYen);
   return {
     direction,
-    deltaYen: delta,
+    deltaYen: change.deltaYen,
     deltaText: `${abs.toLocaleString("ja-JP")}円${direction === "down" ? "値下げ" : "アップ"}`,
-    fromText: first.priceLabel || formatYen(first.priceYen),
-    toText: last.priceLabel || formatYen(last.priceYen),
+    fromText: change.firstLabel,
+    toText: change.lastLabel,
+    sinceSaveLabel: formatSinceSaveLabel(change.deltaYen)!,
+    sinceSaveDetail: formatSinceSaveDetail(change),
   };
 }
 

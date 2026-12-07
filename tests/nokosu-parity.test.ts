@@ -10,7 +10,7 @@ import { buildListingsCsv, buildPrintableHtml } from "../lib/export";
 import { applyRefreshResult } from "../lib/daily-check";
 import { sortListings } from "../lib/library-sort";
 import { buildHistoryEntry, digestText } from "../lib/notify";
-import { priceHistoryAfter, priceChange } from "../lib/price-history";
+import { formatSinceSaveDetail, priceHistoryAfter, priceChange, sinceSave } from "../lib/price-history";
 import { publicListingOf } from "../lib/share";
 import { lineAccountId } from "../lib/line-oauth";
 import { isLineConflict } from "../lib/line-link";
@@ -82,6 +82,8 @@ test("priceHistoryAfter tracks changes and priceChange computes delta", () => {
   assert.equal(change.direction, "down");
   assert.equal(change.deltaYen, -2000);
   assert.equal(change.deltaText, "2,000円値下げ");
+  assert.equal(change.sinceSaveLabel, "保存時から 2,000円安い");
+  assert.equal(change.sinceSaveDetail, "保存時 20,000円 → いま 18,000円（−2,000円）");
 
   const h3 = priceHistoryAfter(initial, "22,000円", 22000, "2026-10-29T00:00:00.000Z");
   const up = priceChange(sampleRecord({ priceYen: 22000, priceLabel: "22,000円", priceHistory: h3 }));
@@ -89,6 +91,48 @@ test("priceHistoryAfter tracks changes and priceChange computes delta", () => {
   assert.equal(up.direction, "up");
   assert.equal(up.deltaYen, 2000);
   assert.equal(up.deltaText, "2,000円アップ");
+  assert.equal(up.sinceSaveLabel, "保存時から 2,000円高い");
+  assert.equal(up.sinceSaveDetail, "保存時 20,000円 → いま 22,000円（+2,000円）");
+});
+
+test("sinceSave uses the first saved price and the ended final price", () => {
+  const history = [
+    { at: "2026-10-20T00:00:00.000Z", priceLabel: "15,000円", priceYen: 15000 },
+    { at: "2026-10-28T00:00:00.000Z", priceLabel: "13,000円", priceYen: 13000 },
+  ];
+  const ended = sampleRecord({
+    availability: "ended",
+    priceYen: 13000,
+    priceLabel: "13,000円",
+    finalPriceYen: 12000,
+    finalPriceLabel: "12,000円",
+    priceHistory: history,
+    bidCount: 3,
+    source: "yahoo-auction",
+  });
+  const saved = sinceSave(ended);
+  assert.ok(saved);
+  assert.equal(saved.firstYen, 15000);
+  assert.equal(saved.lastYen, 12000);
+  assert.equal(saved.deltaYen, -3000);
+  assert.equal(saved.latestHeading, "落札価格");
+  assert.equal(formatSinceSaveDetail(saved), "保存時 15,000円 → 落札価格 12,000円（−3,000円）");
+  const change = priceChange(ended);
+  assert.ok(change);
+  assert.equal(change.sinceSaveLabel, "保存時から 3,000円安い");
+
+  const same = sinceSave(sampleRecord({
+    priceYen: 15000,
+    priceLabel: "15,000円",
+    priceHistory: [{ at: "2026-10-20T00:00:00.000Z", priceLabel: "15,000円", priceYen: 15000 }],
+  }));
+  assert.ok(same);
+  assert.equal(same.deltaYen, 0);
+  assert.equal(priceChange(sampleRecord({
+    priceYen: 15000,
+    priceLabel: "15,000円",
+    priceHistory: [{ at: "2026-10-20T00:00:00.000Z", priceLabel: "15,000円", priceYen: 15000 }],
+  })), null);
 });
 
 test("digestText formats おくからのお知らせ", () => {

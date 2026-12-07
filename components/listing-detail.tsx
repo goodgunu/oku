@@ -16,7 +16,7 @@ import { formatYen } from "@/lib/format";
 import { AnimatedPrice, CheckMark, NAV_BACK, showToast, useInView, usePop, vtName } from "@/lib/motion";
 import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
 import { buildPriceTimeline, endedPriceHeading, ENDED_STATUS_LABEL, formatElapsedDays, formatEndedDate, formatRelativeTime } from "@/lib/format";
-import { priceChange } from "@/lib/price-history";
+import { formatSinceSaveDetail, priceChange, sinceSave } from "@/lib/price-history";
 import { classify } from "@/lib/classify";
 import { similarSearchUrl, type MarketEstimate } from "@/lib/similar";
 import { sourceLabel } from "@/lib/source-labels";
@@ -55,6 +55,7 @@ export function ListingDetail({
         : { label: "不明", className: "bg-border text-muted" };
 
   const change = priceChange(listing);
+  const saved = sinceSave(listing);
   const [now] = useState(() => Date.now());
   const elapsed = formatElapsedDays(listing.postedAt, listing.savedAt, now);
   const endedDate = listing.availability === "ended" ? formatEndedDate(listing) : null;
@@ -346,7 +347,7 @@ export function ListingDetail({
               change.direction === "down" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"
             }`}
           >
-            {change.deltaText}（{change.fromText} → {change.toText}）
+            {change.sinceSaveDetail}
           </span>
         )}
       </div>
@@ -413,6 +414,18 @@ export function ListingDetail({
             </span>
             {listing.availability === "ended" && endedDate ? (
               <span className="text-xs font-bold text-muted">終了日 {endedDate}</span>
+            ) : null}
+            {saved ? (
+              <span
+                className={`text-xs font-bold ${
+                  saved.deltaYen < 0 ? "text-emerald-800" : saved.deltaYen > 0 ? "text-amber-900" : "text-muted"
+                }`}
+              >
+                保存時 {saved.firstLabel}
+                {saved.deltaYen !== 0
+                  ? `（${saved.deltaYen < 0 ? "−" : "+"}${Math.abs(saved.deltaYen).toLocaleString("ja-JP")}円）`
+                  : ""}
+              </span>
             ) : null}
           </div>
         ) : null}

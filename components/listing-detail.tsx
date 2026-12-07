@@ -722,6 +722,18 @@ export function ListingDetail({
         ) : null}
       </p>
 
+      <p className="text-xs leading-6 text-muted">
+        <a
+          href="https://fleet-maple-mto3zo3.vercel.app"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-cross-site="nokosu"
+          className="underline underline-offset-4 hover:text-ink"
+        >
+          気になる車は、のこすで残せるよ
+        </a>
+      </p>
+
       {/* 下部固定アクションバー（のこす共通） */}
       {!pickingPhotos && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 backdrop-blur">

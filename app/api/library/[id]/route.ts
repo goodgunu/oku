@@ -1,6 +1,7 @@
 import { currentUser, unauthorized } from "@/lib/current-user";
 import { deleteRecord, getRecord, putRecord } from "@/lib/store";
 import { isListingId } from "@/lib/sources";
+import { normalizeTags } from "@/lib/tags";
 import type { ArchiveRecord, MemoEntry, ParsedPhoto, WatchStatus } from "@/lib/types";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -67,6 +68,11 @@ export async function PATCH(request: Request, context: Ctx) {
         },
       ];
     });
+  }
+  if (Array.isArray(body.tags)) {
+    const tags = normalizeTags(body.tags);
+    if (tags.length) next.tags = tags;
+    else delete next.tags;
   }
   if (isWatchStatus(body.watchStatus)) next.watchStatus = body.watchStatus;
   if (typeof body.favorite === "boolean") {

@@ -141,6 +141,7 @@ export function listingToRecord(listing: ParsedListing, existing?: ArchiveRecord
     memo: existing?.memo || "",
     ...(existing?.memoEntries ? { memoEntries: existing.memoEntries } : {}),
     ...(existing?.favorite ? { favorite: existing.favorite } : {}),
+    ...(existing?.tags?.length ? { tags: existing.tags } : {}),
     watchStatus: existing?.watchStatus || "watching",
   };
 }

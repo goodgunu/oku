@@ -87,6 +87,8 @@ export type ArchiveRecord = {
   memoEntries?: MemoEntry[];
   favorite?: boolean;
   watchStatus?: WatchStatus;
+  /** 自分で付けたタグ（古い保存データには無い） */
+  tags?: string[];
 };
 
 export type ParseResult =

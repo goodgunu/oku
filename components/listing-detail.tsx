@@ -9,6 +9,7 @@ import { PhotoGallery } from "@/components/photo-gallery";
 import { PhotoPicker } from "@/components/photo-picker";
 import { ShareXSheet, XIcon } from "@/components/share-x-sheet";
 import { SpecChip } from "@/components/spec-chip";
+import { TagEditor } from "@/components/tag-editor";
 import { formatYen } from "@/lib/format";
 import { AnimatedPrice, CheckMark, NAV_BACK, showToast, useInView, usePop, vtName } from "@/lib/motion";
 import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
@@ -100,7 +101,7 @@ export function ListingDetail({
         if (updated) setListing(updated);
         if (noticeText) {
           // メモはメモ欄の横に出す。それ以外（写真の更新など）は下からのトーストで知らせる
-          if (noticeText.includes("メモ")) {
+          if (noticeText.includes("メモ") || noticeText.includes("タグ")) {
             setSavedNotice(noticeText);
             setMemoFlash((n) => n + 1);
           } else {
@@ -551,6 +552,14 @@ export function ListingDetail({
             </span>
           )}
         </div>
+        <TagEditor
+          tags={listing.tags ?? []}
+          disabled={savingMemo}
+          onChange={(next) => {
+            setListing((cur) => ({ ...cur, tags: next }));
+            void patch({ tags: next }, "タグを保存しました");
+          }}
+        />
         <textarea
           value={memo}
           onChange={(e) => setMemo(e.target.value)}

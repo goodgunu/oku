@@ -1,4 +1,5 @@
 import { classify, type Filter } from "@/lib/classify";
+import { hasTag } from "@/lib/tags";
 import type { ArchiveRecord, SourceId, WatchStatus } from "@/lib/types";
 
 export type SourceFilter = "all" | SourceId;
@@ -19,9 +20,10 @@ export const WATCH_STATUS_LABELS: Record<WatchStatus, string> = {
   bought: "落札・購入した",
 };
 
+/** キーワード検索。空白で区切った言葉はすべて含むものだけ（タイトル・出品者・メモ・タグなど） */
 export function matchesQuery(listing: ArchiveRecord, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return true;
+  const needles = query.normalize("NFKC").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (needles.length === 0) return true;
   const haystack = [
     listing.title,
     listing.seller,
@@ -31,11 +33,13 @@ export function matchesQuery(listing: ArchiveRecord, query: string): boolean {
     listing.priceLabel,
     listing.memo,
     ...(listing.memoEntries ?? []).map((e) => e.text),
+    ...(listing.tags ?? []).map((t) => `${t} #${t}`),
   ]
     .filter(Boolean)
     .join(" ")
+    .normalize("NFKC")
     .toLowerCase();
-  return haystack.includes(needle);
+  return needles.every((n) => haystack.includes(n));
 }
 
 export function sourceCounts(
@@ -44,6 +48,7 @@ export function sourceCounts(
   query: string,
   favoritesOnly: boolean,
   now = Date.now(),
+  tagFilter: string | null = null,
 ): Record<SourceFilter, number> {
   const counts: Record<SourceFilter, number> = {
     all: 0,
@@ -56,6 +61,7 @@ export function sourceCounts(
     if (statusFilter !== "all" && classify(item, now) !== statusFilter) continue;
     if (favoritesOnly && !item.favorite) continue;
     if (!matchesQuery(item, query)) continue;
+    if (!hasTag(item, tagFilter)) continue;
     counts.all += 1;
     const src: SourceId = item.source || "yahoo-auction";
     counts[src] = (counts[src] ?? 0) + 1;

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { classify, countByFilter, type Filter } from "@/lib/classify";
 import { readCompare, writeCompare } from "@/lib/compare";
 import { SOURCE_TABS, WATCH_STATUS_LABELS, matchesQuery, sourceCounts, type SourceFilter } from "@/lib/library-filter";
+import { hasTag, tagsInUse } from "@/lib/tags";
 import { DEFAULT_SORT, SORT_PRESETS, presetIdOf, sortListings, type SortState } from "@/lib/library-sort";
 import { LibraryPager } from "@/components/library-pager";
 import { CheckMark, Collapse, FloatingField, NAV_FORWARD, SaveButton, SharedElement, Stagger, useCountUp, useExit, useFlipList, vtName } from "@/lib/motion";
@@ -44,6 +45,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [query, setQuery] = useState("");
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareMode, setCompareMode] = useState(false);
@@ -115,7 +117,10 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
   }, []);
 
   const counts = countByFilter(listings, now);
-  const srcCounts = sourceCounts(listings, statusFilter, query, favoritesOnly, now);
+  const srcCounts = sourceCounts(listings, statusFilter, query, favoritesOnly, now, tagFilter);
+  const usedTags = tagsInUse(listings);
+  // 選んでいたタグが消えたら絞り込みも外す
+  const activeTag = tagFilter && usedTags.some((t) => t.tag.toLowerCase() === tagFilter.toLowerCase()) ? tagFilter : null;
   const favoriteCount = listings.filter((item) => item.favorite).length;
 
   const filtered = listings.filter((item) => {
@@ -123,12 +128,13 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
     if (sourceFilter !== "all" && (item.source || "yahoo-auction") !== sourceFilter) return false;
     if (favoritesOnly && !item.favorite) return false;
     if (!matchesQuery(item, query)) return false;
+    if (!hasTag(item, activeTag)) return false;
     return true;
   });
 
   const shown = sortListings(filtered, sort, now);
   // 並べ替え・絞り込み・表示件数が変わったら1ページ目に戻す
-  const pageResetKey = JSON.stringify([query, sourceFilter, statusFilter, favoritesOnly, sort, pageSize]);
+  const pageResetKey = JSON.stringify([query, sourceFilter, statusFilter, favoritesOnly, activeTag, sort, pageSize]);
   const [lastResetKey, setLastResetKey] = useState(pageResetKey);
   if (pageResetKey !== lastResetKey) {
     setLastResetKey(pageResetKey);
@@ -260,7 +266,8 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
     writeCompare(next);
   }
 
-  const hasExtraFilter = statusFilter !== "all" || sourceFilter !== "all" || favoritesOnly || Boolean(query.trim());
+  const hasExtraFilter =
+    statusFilter !== "all" || sourceFilter !== "all" || favoritesOnly || Boolean(activeTag) || Boolean(query.trim());
 
   function exportCsv() {
     const target = shown.length > 0 ? shown : listings;
@@ -539,7 +546,8 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="タイトル・出品者・メモで検索"
+                  placeholder="タイトル・メモ・タグで検索"
+                  aria-label="キーワードで検索"
                   className="h-9 min-w-[160px] flex-1 rounded-lg border border-border bg-background px-3 text-xs text-ink outline-none focus:border-ink sm:w-52 sm:flex-initial"
                 />
                 <select
@@ -561,6 +569,31 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
               </div>
             </div>
 
+            {usedTags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="タグで絞る" data-control="tag-filter">
+                <span className="text-[11px] font-bold text-muted">タグ</span>
+                {usedTags.slice(0, 20).map(({ tag, count }) => {
+                  const active = activeTag?.toLowerCase() === tag.toLowerCase();
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setTagFilter(active ? null : tag)}
+                      className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-bold transition-colors ${
+                        active
+                          ? "border-[#ffdc00] bg-[#ffdc00] text-black"
+                          : "border-border bg-card text-muted hover:text-ink"
+                      }`}
+                    >
+                      #{tag}
+                      <span className="tabular-nums opacity-80">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {(hasExtraFilter || compareNotice) && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                 {hasExtraFilter ? (
@@ -573,6 +606,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                         setStatusFilter("all");
                         setSourceFilter("all");
                         setFavoritesOnly(false);
+                        setTagFilter(null);
                         setQuery("");
                       }}
                     >
@@ -718,6 +752,18 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                           {item.condition && <span>状態: {item.condition}</span>}
                           {item.shipping && <span>{item.shipping}</span>}
                         </div>
+                        {(item.tags?.length ?? 0) > 0 && (
+                          <p className="mt-1 flex flex-wrap gap-1" aria-label="タグ">
+                            {item.tags!.slice(0, 4).map((tag) => (
+                              <span key={tag} className="rounded-full bg-[#fff8d6] px-2 py-0.5 text-[11px] font-bold text-ink">
+                                #{tag}
+                              </span>
+                            ))}
+                            {item.tags!.length > 4 && (
+                              <span className="text-[11px] text-muted">ほか{item.tags!.length - 4}</span>
+                            )}
+                          </p>
+                        )}
                       </div>
                     </Link>
 

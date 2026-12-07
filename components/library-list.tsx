@@ -15,6 +15,8 @@ import { CheckMark, Collapse, FloatingField, NAV_FORWARD, SaveButton, SharedElem
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, parsePageSize, type PageSize } from "@/lib/library-page";
 import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
 import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
+import { compareBidLimit } from "@/lib/bid-limit";
+import { formatPriceSum, libraryTotals, sumPrices } from "@/lib/listing-totals";
 import { AddToHomeGuide } from "@/components/add-to-home-guide";
 import { priceChange } from "@/lib/price-history";
 import { sourceLabel } from "@/lib/source-labels";
@@ -423,6 +425,15 @@ export function LibraryList({
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
+  const totals = libraryTotals(shown);
+  const totalsParts: string[] = [];
+  const liveLabel = formatPriceSum(totals.live);
+  if (liveLabel) totalsParts.push(`出品中の合計 ${liveLabel}`);
+  const favLabel = formatPriceSum(totals.favorites);
+  if (favLabel && totals.favorites.counted > 0) totalsParts.push(`お気に入り ${favLabel}`);
+  const totalsLine = totalsParts.join(" ／ ");
+  const selectedSum = formatPriceSum(sumPrices(listings.filter((item) => effectiveSelected.includes(item.id))));
+
   return (
     // 比較バーが出ている間は、バーの高さ分の余白を下に足して、フッターのリンクが隠れないようにする
     <div className={`space-y-4 ${compareIds.length > 0 || compareMode || selectMode ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : ""}`}>
@@ -473,6 +484,7 @@ export function LibraryList({
           </a>
         </div>
       </div>
+      {totalsLine ? <p className="text-xs font-bold tabular-nums text-ink/80">{totalsLine}</p> : null}
 
       {/* 折りたたみ URL 追加フォーム */}
       {/* 高さ＋フェードで開閉（中身は小さめのフォームだけ） */}
@@ -920,6 +932,17 @@ export function LibraryList({
                               <span className="text-[11px] font-bold text-ended">{endedPriceHeading(item)}</span>
                             ) : null}
                             <span>{displayPrice}</span>
+                            {item.bidLimitYen != null && item.availability !== "ended" ? (
+                              <span
+                                className={`text-[11px] font-bold ${
+                                  compareBidLimit(item.priceYen, item.bidLimitYen)?.status === "over"
+                                    ? "text-red-700"
+                                    : "text-emerald-800"
+                                }`}
+                              >
+                                {compareBidLimit(item.priceYen, item.bidLimitYen)?.label}
+                              </span>
+                            ) : null}
                             {item.availability === "ended" && endedDate ? (
                               <span className="text-xs font-bold text-muted">終了日 {endedDate}</span>
                             ) : null}
@@ -1015,7 +1038,7 @@ export function LibraryList({
           <div className="rounded-2xl border border-black/20 bg-ink px-4 py-3 text-xs font-bold text-white shadow-lg">
             <div className="flex items-center justify-between gap-3">
               <span aria-live="polite">
-                {effectiveSelected.length > 0 ? `${effectiveSelected.length}件を選択中` : "カードの左のチェックで選びます"}
+                {effectiveSelected.length > 0 ? `${effectiveSelected.length}件を選択中${selectedSum ? ` ／ 合計 ${selectedSum}` : ""}` : "カードの左のチェックで選びます"}
               </span>
               <span className="flex items-center gap-3">
                 <button

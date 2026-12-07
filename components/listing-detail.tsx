@@ -10,6 +10,7 @@ import { PhotoPicker } from "@/components/photo-picker";
 import { ShareXSheet, XIcon } from "@/components/share-x-sheet";
 import { SpecChip } from "@/components/spec-chip";
 import { TagEditor } from "@/components/tag-editor";
+import { BidLimitField } from "@/components/bid-limit-field";
 import { formatYen } from "@/lib/format";
 import { AnimatedPrice, CheckMark, NAV_BACK, showToast, useInView, usePop, vtName } from "@/lib/motion";
 import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
@@ -86,7 +87,7 @@ export function ListingDetail({
     ...(listing.prefecture ? [listing.prefecture] : []),
   ];
 
-  async function patch(fields: Partial<ArchiveRecord>, noticeText?: string): Promise<boolean> {
+  async function patch(fields: Omit<Partial<ArchiveRecord>, "bidLimitYen"> & { bidLimitYen?: number | null }, noticeText?: string): Promise<boolean> {
     setSavingMemo(true);
     setSavedNotice("");
     let ok = false;
@@ -386,6 +387,13 @@ export function ListingDetail({
             ) : null}
           </div>
         ) : null}
+
+        <BidLimitField
+          priceYen={effectivePriceYen}
+          bidLimitYen={listing.bidLimitYen}
+          disabled={savingMemo}
+          onSave={(value) => patch({ bidLimitYen: value }, value == null ? "入札上限を消しました" : "入札上限を保存しました")}
+        />
 
         {chips.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1" data-card="chips">

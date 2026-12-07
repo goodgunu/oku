@@ -94,6 +94,8 @@ export type ArchiveRecord = {
   watchStatus?: WatchStatus;
   /** 自分で付けたタグ（古い保存データには無い） */
   tags?: string[];
+  /** 自分で書いた入札上限（円）。無い・古い保存データは未設定 */
+  bidLimitYen?: number;
 };
 
 export type ParseResult =

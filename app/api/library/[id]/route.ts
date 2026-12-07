@@ -2,6 +2,7 @@ import { currentUser, unauthorized } from "@/lib/current-user";
 import { deleteRecord, getRecord, putRecord } from "@/lib/store";
 import { isListingId } from "@/lib/sources";
 import { normalizeTags } from "@/lib/tags";
+import { parseBidLimitYen } from "@/lib/bid-limit";
 import type { ArchiveRecord, MemoEntry, ParsedPhoto, WatchStatus } from "@/lib/types";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -78,6 +79,14 @@ export async function PATCH(request: Request, context: Ctx) {
   if (typeof body.favorite === "boolean") {
     if (body.favorite) next.favorite = true;
     else delete next.favorite;
+  }
+  if ("bidLimitYen" in body) {
+    const parsed = parseBidLimitYen((body as { bidLimitYen?: unknown }).bidLimitYen);
+    if (parsed === "invalid") {
+      return Response.json({ message: "入札上限は1円以上の整数で入力してください。" }, { status: 400 });
+    }
+    if (parsed == null) delete next.bidLimitYen;
+    else next.bidLimitYen = parsed;
   }
   if (body.availability === "live" || body.availability === "ended" || body.availability === "unknown") {
     next.availability = body.availability;

@@ -142,6 +142,7 @@ export function listingToRecord(listing: ParsedListing, existing?: ArchiveRecord
     ...(existing?.memoEntries ? { memoEntries: existing.memoEntries } : {}),
     ...(existing?.favorite ? { favorite: existing.favorite } : {}),
     ...(existing?.tags?.length ? { tags: existing.tags } : {}),
+    ...(existing?.bidLimitYen != null ? { bidLimitYen: existing.bidLimitYen } : {}),
     watchStatus: existing?.watchStatus || "watching",
   };
 }
@@ -264,8 +265,8 @@ export async function deleteStoredPrefix(prefix: string): Promise<void> {
     return;
   }
   const target = path.join(/*turbopackIgnore: true*/ dataDir(), prefix);
-  const root = path.resolve(dataDir());
-  const resolved = path.resolve(target);
+  const root = path.resolve(/*turbopackIgnore: true*/ dataDir());
+  const resolved = path.resolve(/*turbopackIgnore: true*/ target);
   if (resolved !== root && !resolved.startsWith(root + path.sep)) return;
   await rm(resolved, { recursive: true, force: true }).catch(() => undefined);
 }

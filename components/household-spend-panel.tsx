@@ -20,7 +20,7 @@ export function HouseholdSpendPanel({ listings }: { listings: ArchiveRecord[] })
       </p>
       <ul className="mt-3 divide-y divide-border">
         {rows.map((row) => (
-          <li key={row.yearMonth} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+          <li key={row.yearMonth} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-sm">
             <span className="font-bold text-ink">{row.label}</span>
             <span className="tabular-nums font-extrabold text-ink">
               {formatYen(row.sumYen)}

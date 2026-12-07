@@ -1,9 +1,9 @@
 import { isListingId } from "@/lib/sources";
 
-export type BulkAction = "favorite" | "unfavorite" | "delete";
+export type BulkAction = "favorite" | "unfavorite" | "delete" | "pass" | "watch";
 export const BULK_MAX = 50;
 
-const ACTIONS: BulkAction[] = ["favorite", "unfavorite", "delete"];
+const ACTIONS: BulkAction[] = ["favorite", "unfavorite", "delete", "pass", "watch"];
 
 /** まとめて操作の入力を確かめる。変なら null（IDは重複を外し、50件まで） */
 export function parseBulkRequest(body: unknown): { action: BulkAction; ids: string[] } | null {

@@ -2,7 +2,7 @@ import { currentUser, unauthorized } from "@/lib/current-user";
 import { parseBulkRequest } from "@/lib/bulk";
 import { deleteRecord, getRecord, putRecord } from "@/lib/store";
 
-/** 選んだ出品をまとめてお気に入り／解除／削除する。自分の保存分だけが対象 */
+/** 選んだ出品をまとめてお気に入り／解除／見送り／検討中／削除する。自分の保存分だけが対象 */
 export async function POST(request: Request) {
   const user = await currentUser(request);
   if (!user) return unauthorized();
@@ -32,7 +32,9 @@ export async function POST(request: Request) {
             if (!existing) return void failed.push(id);
             const next = { ...existing, updatedAt: new Date().toISOString() };
             if (req.action === "favorite") next.favorite = true;
-            else delete next.favorite;
+            else if (req.action === "unfavorite") delete next.favorite;
+            else if (req.action === "pass") next.watchStatus = "passed";
+            else if (req.action === "watch") next.watchStatus = "watching";
             await putRecord(user.folder, next);
           }
           done.push(id);

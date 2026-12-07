@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { compareBidLimit, parseBidLimitYen } from "@/lib/bid-limit";
 import { formatYen } from "@/lib/format";
 
@@ -15,12 +15,14 @@ export function BidLimitField({
   disabled?: boolean;
   onSave: (value: number | null) => Promise<boolean>;
 }) {
-  const [input, setInput] = useState(bidLimitYen != null ? String(bidLimitYen) : "");
+  const nextInput = bidLimitYen != null ? String(bidLimitYen) : "";
+  const [input, setInput] = useState(nextInput);
+  const [synced, setSynced] = useState(nextInput);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    setInput(bidLimitYen != null ? String(bidLimitYen) : "");
-  }, [bidLimitYen]);
+  if (nextInput !== synced) {
+    setSynced(nextInput);
+    setInput(nextInput);
+  }
 
   const compared = compareBidLimit(priceYen, bidLimitYen ?? null);
   const tone =

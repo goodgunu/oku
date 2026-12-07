@@ -8,6 +8,8 @@ test("まとめて操作の入力：正しい形だけ通し、IDは重複を外
     ids: ["a123456789", "b123456789"],
   });
   assert.equal(parseBulkRequest({ action: "favorite", ids: ["a123456789"] })?.action, "favorite");
+  assert.equal(parseBulkRequest({ action: "pass", ids: ["a123456789"] })?.action, "pass");
+  assert.equal(parseBulkRequest({ action: "watch", ids: ["a123456789"] })?.action, "watch");
 });
 
 test("まとめて操作の入力：変な操作・空・多すぎ・変なIDは断る", () => {

@@ -502,12 +502,24 @@ export function LibraryList({
         const nextCmp = compareIds.filter((c) => !done.includes(c));
         setCompareIds(nextCmp);
         writeCompare(nextCmp);
+      } else if (action === "pass" || action === "watch") {
+        const watchStatus = action === "pass" ? "passed" : "watching";
+        setListings((prev) => prev.map((r) => (done.includes(r.id) ? { ...r, watchStatus } : r)));
       } else {
         const fav = action === "favorite";
         setListings((prev) => prev.map((r) => (done.includes(r.id) ? { ...r, favorite: fav || undefined } : r)));
       }
       setSelectedIds(failed);
-      const verb = action === "delete" ? "消しました" : action === "favorite" ? "お気に入りに入れました" : "お気に入りから外しました";
+      const verb =
+        action === "delete"
+          ? "消しました"
+          : action === "favorite"
+            ? "お気に入りに入れました"
+            : action === "unfavorite"
+              ? "お気に入りから外しました"
+              : action === "pass"
+                ? "見送りにしました"
+                : "検討中に戻しました";
       showToast(failed.length > 0 ? `${done.length}件を${verb}（${failed.length}件はできませんでした）` : `${done.length}件を${verb}`);
       if (action === "delete") router.refresh();
     } catch {
@@ -641,7 +653,7 @@ export function LibraryList({
                 type="button"
                 onClick={exportCsv}
                 title={hasExtraFilter ? `表示中の${shown.length}件をCSVで書き出す` : `全${listings.length}件をCSVで書き出す`}
-                className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
+                className="inline-flex min-h-8 items-center rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
               >
                 CSVを書き出す
               </button>
@@ -649,7 +661,7 @@ export function LibraryList({
                 type="button"
                 onClick={exportPrintable}
                 title={hasExtraFilter ? `表示中の${shown.length}件を印刷・PDF用に開く` : `全${listings.length}件を印刷・PDF用に開く`}
-                className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
+                className="inline-flex min-h-8 items-center rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
               >
                 印刷用に開く
               </button>
@@ -657,7 +669,7 @@ export function LibraryList({
                 type="button"
                 onClick={exportIcs}
                 title="表示中の、まだ終わっていない出品の終了時刻をカレンダーに追加します"
-                className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
+                className="inline-flex min-h-8 items-center rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
               >
                 終了時刻をカレンダーに追加する
               </button>
@@ -665,7 +677,7 @@ export function LibraryList({
           )}
           <a
             href="#line-add-card"
-            className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
+            className="inline-flex min-h-8 items-center rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
           >
             LINEの使い方を見る
           </a>
@@ -687,7 +699,7 @@ export function LibraryList({
         <div
           role="dialog"
           aria-label="キーボードの使い方"
-          className="rounded-2xl border border-border bg-card p-4 shadow-sm"
+          className="max-w-full min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm"
         >
           <div className="flex items-start justify-between gap-3">
             <h3 className="text-sm font-bold text-ink">キーボードの使い方</h3>
@@ -744,8 +756,8 @@ export function LibraryList({
             </SaveButton>
           </div>
           {addErrorNext && (
-            <div className="mt-3 space-y-1 rounded-xl border border-red-200 bg-red-50/80 px-3 py-2.5 text-xs leading-5 text-ink" role="alert">
-              <p className="font-bold text-red-800">{addError}</p>
+            <div className="mt-3 space-y-1 rounded-xl border border-red-300 bg-red-50 px-3 py-2.5 text-xs leading-5 text-ink" role="alert">
+              <p className="font-bold text-red-700">{addError}</p>
               <p>次は：{addErrorNext}</p>
             </div>
           )}
@@ -856,7 +868,7 @@ export function LibraryList({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <div
-                  className="relative inline-grid grid-cols-3 overflow-hidden rounded-lg border border-border bg-card shadow-2xs"
+                  className="relative inline-grid max-w-full min-w-0 grid-cols-3 overflow-hidden rounded-lg border border-border bg-card shadow-2xs"
                   role="group"
                   aria-label="出品の状態"
                 >
@@ -913,7 +925,7 @@ export function LibraryList({
                     data-control="watch-match"
                     className={`inline-flex h-9 items-center gap-1 rounded-lg border px-3 text-xs font-bold transition ${
                       activeWatchOnly
-                        ? "border-emerald-600 bg-emerald-100 text-emerald-900"
+                        ? "border-emerald-200 bg-emerald-100 text-emerald-800"
                         : "border-border bg-card text-muted hover:text-ink"
                     }`}
                   >
@@ -948,7 +960,7 @@ export function LibraryList({
               </div>
 
               <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-initial">
-                <div className="relative min-w-[160px] flex-1 sm:w-52 sm:flex-initial">
+                <div className="relative min-w-0 w-full flex-1 sm:min-w-[160px] sm:w-52 sm:flex-initial">
                   <input
                     ref={searchRef}
                     id="library-search"
@@ -1406,7 +1418,7 @@ export function LibraryList({
       {selectMode && (
         <div className="motion-crossfade fixed inset-x-0 bottom-3 z-30 mx-auto max-w-lg px-4" data-control="bulk-bar">
           <div className="rounded-2xl border border-black/20 bg-ink px-4 py-3 text-xs font-bold text-white shadow-lg">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span aria-live="polite">
                 {effectiveSelected.length > 0 ? `${effectiveSelected.length}件を選択中${selectedSum ? ` ／ 合計 ${selectedSum}` : ""}` : "カードの左のチェックで選びます"}
               </span>
@@ -1449,6 +1461,22 @@ export function LibraryList({
               <button
                 type="button"
                 disabled={bulkBusy || effectiveSelected.length === 0}
+                onClick={() => void runBulk("pass")}
+                className="min-h-10 rounded-full bg-white/15 px-3.5 text-xs font-bold text-white hover:bg-white/25 disabled:opacity-40"
+              >
+                見送りにする
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy || effectiveSelected.length === 0}
+                onClick={() => void runBulk("watch")}
+                className="min-h-10 rounded-full bg-white/15 px-3.5 text-xs font-bold text-white hover:bg-white/25 disabled:opacity-40"
+              >
+                検討中に戻す
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy || effectiveSelected.length === 0}
                 onClick={() => void runBulk("delete")}
                 className="min-h-10 rounded-full bg-red-600 px-3.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-40"
               >
@@ -1462,7 +1490,7 @@ export function LibraryList({
       {/* 下部固定の比較バー */}
       {(compareIds.length > 0 || compareMode) && !selectMode && (
         <div className="motion-crossfade fixed inset-x-0 bottom-3 z-30 mx-auto max-w-md px-4">
-          <div className="flex items-center justify-between gap-3 rounded-full border border-black/20 bg-ink px-4 py-2.5 text-xs font-bold text-white shadow-lg">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/20 bg-ink px-4 py-2.5 text-xs font-bold text-white shadow-lg sm:rounded-full">
             <span>
               {compareIds.length > 0
                 ? `${compareIds.length}件を選択中（2〜4件）`

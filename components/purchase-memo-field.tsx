@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { formatYen } from "@/lib/format";
 import { defaultPaidYen, parsePaidYen, parsePurchasedAt, todayJstDateKey } from "@/lib/purchase";
 
@@ -22,14 +22,17 @@ export function PurchaseMemoField({
   onSave: (value: { paidYen: number | null; purchasedAt: string | null; markBought: boolean }) => Promise<boolean>;
 }) {
   const suggestion = defaultPaidYen({ priceYen: priceYen ?? null, finalPriceYen: finalPriceYen ?? null, paidYen: undefined });
-  const [amount, setAmount] = useState(paidYen != null ? String(paidYen) : "");
-  const [date, setDate] = useState(purchasedAt || "");
+  const amountKey = paidYen != null ? String(paidYen) : "";
+  const dateKey = purchasedAt || "";
+  const [amount, setAmount] = useState(amountKey);
+  const [date, setDate] = useState(dateKey);
+  const [synced, setSynced] = useState({ amountKey, dateKey });
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    setAmount(paidYen != null ? String(paidYen) : "");
-    setDate(purchasedAt || "");
-  }, [paidYen, purchasedAt]);
+  if (amountKey !== synced.amountKey || dateKey !== synced.dateKey) {
+    setSynced({ amountKey, dateKey });
+    setAmount(amountKey);
+    setDate(dateKey);
+  }
 
   async function save() {
     setError("");
@@ -82,7 +85,7 @@ export function PurchaseMemoField({
             <span className="shrink-0 text-xs font-bold text-muted">円</span>
           </span>
         </label>
-        <label className="w-[11rem]">
+        <label className="w-full min-w-0 basis-full sm:w-[11rem] sm:basis-auto">
           <span className="block text-[11px] text-muted">買った日</span>
           <input
             type="date"

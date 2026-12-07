@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { formatYen } from "@/lib/format";
+import { useState } from "react";
 import { compareTargetPrice, parseTargetPriceYen } from "@/lib/target-price";
 
 export function TargetPriceField({
@@ -17,12 +16,14 @@ export function TargetPriceField({
   disabled?: boolean;
   onSave: (value: number | null) => Promise<boolean>;
 }) {
-  const [input, setInput] = useState(targetPriceYen != null ? String(targetPriceYen) : "");
+  const nextInput = targetPriceYen != null ? String(targetPriceYen) : "";
+  const [input, setInput] = useState(nextInput);
+  const [synced, setSynced] = useState(nextInput);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    setInput(targetPriceYen != null ? String(targetPriceYen) : "");
-  }, [targetPriceYen]);
+  if (nextInput !== synced) {
+    setSynced(nextInput);
+    setInput(nextInput);
+  }
 
   const compared = compareTargetPrice(priceYen, targetPriceYen ?? null);
   const tone =

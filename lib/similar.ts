@@ -212,5 +212,11 @@ export function alternativeCandidates(
     if (pa == null && pb != null) return 1;
     return 0;
   });
-  return found.slice(0, limit).map(({ shared: _shared, ...item }) => item);
+  return found.slice(0, limit).map((row) => ({
+    id: row.id,
+    title: row.title,
+    priceYen: row.priceYen,
+    priceLabel: row.priceLabel,
+    source: row.source,
+  }));
 }

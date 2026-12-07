@@ -100,14 +100,14 @@ export function DataControls({ listingCount }: { listingCount: number }) {
             setPhrase("");
             setError("");
           }}
-          className="inline-flex h-9 items-center rounded-full border border-red-200 bg-white px-4 text-xs font-bold text-red-700 hover:bg-red-50"
+          className="inline-flex h-9 items-center rounded-full border border-red-300 bg-white px-4 text-xs font-bold text-red-700 hover:bg-red-50"
         >
           保存データをすべて消す
         </button>
       </div>
 
       {confirmOpen && (
-        <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/70 p-3">
+        <div className="space-y-2 rounded-xl border border-red-300 bg-red-50 p-3">
           <p className="text-xs leading-5 text-ink">
             保存した出品{listingCount > 0 ? `（今の${listingCount}件）` : ""}・写真・メモ・タグ・ウォッチ・共有ページはすぐに消え、元に戻せません。ログインそのものは残ります。ログインも消したいときは、お問い合わせからご連絡ください。
           </p>

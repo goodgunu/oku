@@ -26,6 +26,7 @@ type ArchiveResponse = {
   status: "ok" | "ended" | "error";
   message?: string;
   record?: ArchiveRecord;
+  alreadySaved?: boolean;
 };
 
 function sourceBadgeClass(source: ArchiveRecord["source"]): string {
@@ -247,8 +248,13 @@ export function LibraryList({
         setAddError(data.message || "保存できませんでした。");
         throw new Error("archive-error");
       }
+      const existed = Boolean(data.alreadySaved) || listings.some((item) => item.id === data.record?.id);
       const note = data.status === "ended" ? "（終了済みとして保存）" : "";
-      setAddMessage(`保存しました${note}: ${data.record?.title || data.record?.id}`);
+      setAddMessage(
+        existed
+          ? `この出品はすでに保存してあります。内容を更新しました${note}。`
+          : `保存しました${note}: ${data.record?.title || data.record?.id}`,
+      );
       setAddUrl("");
       if (data.record) {
         const rec = data.record;

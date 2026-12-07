@@ -1,6 +1,6 @@
 import { currentUser, unauthorized } from "@/lib/current-user";
 import { fetchListing, unsupportedMessage } from "@/lib/sources";
-import { saveListing } from "@/lib/store";
+import { getRecord, saveListing } from "@/lib/store";
 
 export const maxDuration = 60;
 
@@ -28,9 +28,10 @@ export async function POST(request: Request) {
       return Response.json(parsed, { status: httpStatus });
     }
 
+    const alreadySaved = Boolean(await getRecord(user.folder, parsed.listing.id));
     const record = await saveListing(user.folder, parsed.listing);
     return Response.json(
-      { status: parsed.status, listing: parsed.listing, record },
+      { status: parsed.status, listing: parsed.listing, record, alreadySaved },
       { status: 200 },
     );
   } catch {

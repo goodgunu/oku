@@ -20,7 +20,7 @@ import { formatPriceSum, libraryTotals, sumPrices } from "@/lib/listing-totals";
 import { explainSaveError } from "@/lib/save-error";
 import { AddToHomeGuide } from "@/components/add-to-home-guide";
 import { TagEditor } from "@/components/tag-editor";
-import { priceChange, sinceSave } from "@/lib/price-history";
+import { formatSavingsSinceSave, priceChange, savingsSinceSave, sinceSave } from "@/lib/price-history";
 import { sourceLabel } from "@/lib/source-labels";
 import type { ArchiveRecord } from "@/lib/types";
 
@@ -480,6 +480,8 @@ export function LibraryList({
   const favLabel = formatPriceSum(totals.favorites);
   if (favLabel && totals.favorites.counted > 0) totalsParts.push(`お気に入り ${favLabel}`);
   const totalsLine = totalsParts.join(" ／ ");
+  const savings = savingsSinceSave(shown);
+  const savingsLine = formatSavingsSinceSave(savings);
   const selectedSum = formatPriceSum(sumPrices(listings.filter((item) => effectiveSelected.includes(item.id))));
 
   return (
@@ -532,6 +534,15 @@ export function LibraryList({
           </a>
         </div>
       </div>
+      {savingsLine ? (
+        <p
+          className={`text-xs font-bold tabular-nums ${
+            savings.droppedCount > 0 && savings.roseCount === 0 ? "text-emerald-800" : "text-ink/80"
+          }`}
+        >
+          {savingsLine}
+        </p>
+      ) : null}
       {totalsLine ? <p className="text-xs font-bold tabular-nums text-ink/80">{totalsLine}</p> : null}
 
       {/* 折りたたみ URL 追加フォーム */}

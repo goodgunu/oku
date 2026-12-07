@@ -120,6 +120,45 @@ export function priceChange(record: SinceSaveSource): PriceChange | null {
   };
 }
 
+
+export type SavingsSinceSave = {
+  droppedCount: number;
+  savedYen: number;
+  roseCount: number;
+  roseYen: number;
+};
+
+/** 表示中の出品について、保存時から安くなった（高くなった）合計 */
+export function savingsSinceSave(items: ReadonlyArray<SinceSaveSource>): SavingsSinceSave {
+  let droppedCount = 0;
+  let savedYen = 0;
+  let roseCount = 0;
+  let roseYen = 0;
+  for (const item of items) {
+    const change = sinceSave(item);
+    if (!change) continue;
+    if (change.deltaYen < 0) {
+      droppedCount += 1;
+      savedYen += -change.deltaYen;
+    } else if (change.deltaYen > 0) {
+      roseCount += 1;
+      roseYen += change.deltaYen;
+    }
+  }
+  return { droppedCount, savedYen, roseCount, roseYen };
+}
+
+export function formatSavingsSinceSave(summary: SavingsSinceSave): string | null {
+  const parts: string[] = [];
+  if (summary.droppedCount > 0) {
+    parts.push(`保存時から ${summary.droppedCount}件で合計 ${formatYen(summary.savedYen)}安くなっています`);
+  }
+  if (summary.roseCount > 0) {
+    parts.push(`${summary.roseCount}件は合計 ${formatYen(summary.roseYen)}高くなっています`);
+  }
+  return parts.length > 0 ? parts.join(" ／ ") : null;
+}
+
 export function checkDue(record: Pick<ArchiveRecord, "availability" | "lastCheckedAt" | "checkAttemptAt">, nowMs = Date.now()): boolean {
   if (record.availability === "ended") return false;
   const stamp = record.checkAttemptAt || record.lastCheckedAt;

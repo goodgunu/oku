@@ -16,7 +16,7 @@ import { formatYen } from "@/lib/format";
 import { AnimatedPrice, CheckMark, NAV_BACK, showToast, useInView, usePop, vtName } from "@/lib/motion";
 import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
 import { buildPriceTimeline, endedPriceHeading, ENDED_STATUS_LABEL, formatElapsedDays, formatEndedDate, formatRelativeTime } from "@/lib/format";
-import { formatSinceSaveDetail, priceChange, sinceSave } from "@/lib/price-history";
+import { priceChange, sinceSave } from "@/lib/price-history";
 import { classify } from "@/lib/classify";
 import { similarSearchUrl, type MarketEstimate } from "@/lib/similar";
 import { sourceLabel } from "@/lib/source-labels";

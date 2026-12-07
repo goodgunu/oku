@@ -13,8 +13,10 @@ import { ScrollTint } from "@/lib/motion/scroll-tint";
 import { BackToTopGuard } from "@/components/back-to-top-guard";
 import { JsonLd, buildSiteJsonLd } from "@/components/json-ld";
 import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/legal";
+import { themeScript } from "@/lib/theme/theme-script";
 import "./globals.css";
 import "@/lib/motion/motion.css";
+import "./theme-dark.css";
 
 const SITE_URL = "https://oku-bice.vercel.app";
 const SITE_TITLE = "おく｜気になった出品を、消える前に残す";
@@ -88,6 +90,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ja" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full overflow-x-hidden bg-background text-foreground">
+        {/* 表示テーマ（ダーク）を最初の描画の前に決める。白い画面が一瞬出ないように */}
+        <script dangerouslySetInnerHTML={{ __html: themeScript("oku-theme") }} />
         <JsonLd data={SITE_JSON_LD} />
         <MotionBoot />
         {enabled ? (

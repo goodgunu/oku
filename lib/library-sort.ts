@@ -12,7 +12,7 @@ export const SORT_PRESETS: { id: string; label: string; sort: { key: SortKey; di
   { id: "ending-asc", label: "終了が近い順", sort: { key: "ending", dir: "asc" } },
   { id: "price-asc", label: "価格の安い順", sort: { key: "price", dir: "asc" } },
   { id: "price-desc", label: "価格の高い順", sort: { key: "price", dir: "desc" } },
-  { id: "drop-desc", label: "値下げの大きい順", sort: { key: "drop", dir: "desc" } },
+  { id: "drop-desc", label: "値下げ幅が大きい順", sort: { key: "drop", dir: "desc" } },
   { id: "bids-desc", label: "入札の多い順", sort: { key: "bids", dir: "desc" } },
 ];
 

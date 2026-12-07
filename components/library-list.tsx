@@ -14,6 +14,7 @@ import { LibraryPager } from "@/components/library-pager";
 import { CheckMark, Collapse, FloatingField, NAV_FORWARD, SaveButton, SharedElement, Stagger, showToast, useCountUp, useExit, useFlipList, vtName } from "@/lib/motion";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, parsePageSize, type PageSize } from "@/lib/library-page";
 import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
+import { listingsToIcs } from "@/lib/end-calendar";
 import { endedPriceHeading, ENDED_STATUS_LABEL, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
 import { compareBidLimit } from "@/lib/bid-limit";
 import { compareTargetPrice } from "@/lib/target-price";
@@ -546,6 +547,24 @@ export function LibraryList({
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
+  function exportIcs() {
+    const target = (shown.length > 0 ? shown : listings).filter((item) => item.availability !== "ended");
+    const ics = listingsToIcs(target);
+    if (!ics) {
+      showToast("カレンダーに出せる終了時刻がありません");
+      return;
+    }
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `oku-end-times-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
   const totals = libraryTotals(shown);
   const totalsParts: string[] = [];
   const liveLabel = formatPriceSum(totals.live);
@@ -598,6 +617,14 @@ export function LibraryList({
                 className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
               >
                 印刷用に開く
+              </button>
+              <button
+                type="button"
+                onClick={exportIcs}
+                title="表示中の、まだ終わっていない出品の終了時刻をカレンダーに追加します"
+                className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
+              >
+                終了時刻をカレンダーに追加する
               </button>
             </>
           )}

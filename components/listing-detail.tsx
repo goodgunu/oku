@@ -22,11 +22,25 @@ import { buildPriceTimeline, endedPriceHeading, ENDED_STATUS_LABEL, formatElapse
 import { priceChange, sinceSave } from "@/lib/price-history";
 import { classify } from "@/lib/classify";
 import { similarSearchUrl, type AlternativeCandidate, type MarketEstimate } from "@/lib/similar";
+import { buildIcsCalendar, listingEndEvent } from "@/lib/end-calendar";
 import { sourceLabel } from "@/lib/source-labels";
 import { MERCARI_NOTE } from "@/lib/sources/mercari";
 import type { ArchiveRecord, ConditionRank, WatchStatus } from "@/lib/types";
 
 const WATCH_OPTIONS: WatchStatus[] = ["watching", "contacted", "passed", "bought"];
+
+function downloadIcs(filename: string, ics: string) {
+  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 
 export function ListingDetail({
   initialListing,
@@ -383,6 +397,19 @@ export function ListingDetail({
         ) : (
           <span className="text-muted">最終確認はまだありません</span>
         )}
+        {listing.availability !== "ended" && listingEndEvent(listing) ? (
+          <button
+            type="button"
+            onClick={() => {
+              const ev = listingEndEvent(listing);
+              if (!ev) return;
+              downloadIcs(`oku-end-${listing.id}.ics`, buildIcsCalendar([ev], "おく 終了時刻"));
+            }}
+            className="font-bold underline decoration-[#ffdc00] decoration-2 underline-offset-2"
+          >
+            終了時刻をカレンダーに追加する
+          </button>
+        ) : null}
       </div>
 
       {/* タイトル・価格・スペックチップ */}

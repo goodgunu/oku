@@ -321,6 +321,10 @@ test("buildListingsCsv and buildPrintableHtml export saved listings safely", () 
   assert.ok(csv.startsWith("\uFEFFID,サイト,状態,タイトル"));
   assert.ok(csv.includes("\"テスト, \"\"引用\"\" <script>\""));
   assert.ok(csv.includes("14,000円"));
+  assert.ok(csv.split("\r\n")[0].includes("メモ,タグ,元URL"));
+  const tagged = buildListingsCsv([{ ...rec, tags: ["本命", "保留"] }]);
+  assert.ok(tagged.includes("本命 / 保留"));
+  assert.ok(!csv.includes("本命"));
 
   const html = buildPrintableHtml([rec], "2026-12-03T06:00:00.000Z");
   assert.ok(html.includes("&lt;script&gt;"));

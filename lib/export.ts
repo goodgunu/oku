@@ -52,6 +52,7 @@ export function buildListingsCsv(records: ReadonlyArray<ArchiveRecord>): string 
     "検討ステータス",
     "お気に入り",
     "メモ",
+    "タグ",
     "元URL",
     "写真枚数",
   ];
@@ -88,6 +89,7 @@ export function buildListingsCsv(records: ReadonlyArray<ArchiveRecord>): string 
         WATCH_LABELS[item.watchStatus || "watching"],
         item.favorite ? "★" : "",
         memoText,
+        (item.tags ?? []).join(" / "),
         item.sourceUrl,
         item.photos?.length ?? 0,
       ]

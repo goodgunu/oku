@@ -86,9 +86,10 @@ export function ListingDetail({
     ...(listing.prefecture ? [listing.prefecture] : []),
   ];
 
-  async function patch(fields: Partial<ArchiveRecord>, noticeText?: string) {
+  async function patch(fields: Partial<ArchiveRecord>, noticeText?: string): Promise<boolean> {
     setSavingMemo(true);
     setSavedNotice("");
+    let ok = false;
     try {
       const res = await fetch(`/api/library/${listing.id}`, {
         method: "PATCH",
@@ -96,6 +97,7 @@ export function ListingDetail({
         body: JSON.stringify(fields),
       });
       if (res.ok) {
+        ok = true;
         const data = (await res.json()) as { record?: ArchiveRecord; listing?: ArchiveRecord };
         const updated = data.record || data.listing;
         if (updated) setListing(updated);
@@ -111,6 +113,23 @@ export function ListingDetail({
       }
     } finally {
       setSavingMemo(false);
+    }
+    return ok;
+  }
+
+  async function saveTags(next: string[]) {
+    const before = listing.tags;
+    setListing((cur) => ({ ...cur, tags: next }));
+    let ok = false;
+    try {
+      ok = await patch({ tags: next }, "タグを保存しました");
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      // 保存できなかったときは、画面のタグを元に戻す
+      setListing((cur) => ({ ...cur, tags: before }));
+      showToast("タグを保存できませんでした。もう一度お試しください");
     }
   }
 
@@ -555,10 +574,7 @@ export function ListingDetail({
         <TagEditor
           tags={listing.tags ?? []}
           disabled={savingMemo}
-          onChange={(next) => {
-            setListing((cur) => ({ ...cur, tags: next }));
-            void patch({ tags: next }, "タグを保存しました");
-          }}
+          onChange={(next) => void saveTags(next)}
         />
         <textarea
           value={memo}

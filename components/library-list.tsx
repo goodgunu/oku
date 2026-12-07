@@ -25,6 +25,8 @@ import { formatPriceSum, libraryTotals, sumPrices } from "@/lib/listing-totals";
 import { BULK_SAVE_LIMIT, capBulkUrls, extractListingUrls, formatBulkSaveSummary } from "@/lib/bulk-urls";
 import { explainSaveError } from "@/lib/save-error";
 import { AddToHomeGuide } from "@/components/add-to-home-guide";
+import { RecentViewsBar } from "@/components/recent-views-bar";
+import { writeLibraryNavIds } from "@/lib/library-nav";
 import { TagEditor } from "@/components/tag-editor";
 import { formatSavingsSinceSave, priceChange, savingsSinceSave, sinceSave } from "@/lib/price-history";
 import { formatMonthlySpendLine, monthlySpend } from "@/lib/purchase";
@@ -225,6 +227,12 @@ export function LibraryList({
   });
 
   const shown = sortListings(filtered, sort, now);
+  const shownNavKey = shown.map((item) => item.id).join(",");
+  useEffect(() => {
+    writeLibraryNavIds(shownNavKey ? shownNavKey.split(",") : []);
+  }, [shownNavKey]);
+  const liveIds = useMemo(() => new Set(listings.map((item) => item.id)), [listings]);
+
   // 並べ替え・絞り込み・表示件数が変わったら1ページ目に戻す
   const pageResetKey = JSON.stringify([query, sourceFilter, statusFilter, favoritesOnly, activeWatchOnly, activeTag, conditionRankFilter, watchFilter, sort, pageSize]);
   const [lastResetKey, setLastResetKey] = useState(pageResetKey);
@@ -683,6 +691,8 @@ export function LibraryList({
           </a>
         </div>
       </div>
+      <RecentViewsBar liveIds={liveIds} />
+
       {savingsLine ? (
         <p
           className={`text-xs font-bold tabular-nums ${

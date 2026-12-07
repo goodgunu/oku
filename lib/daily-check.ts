@@ -1,4 +1,4 @@
-import { detectEndingSoonEvent, eventsToQueue, folderFromRecordPath, getNotifySettings, queueEventsForPath, sendDigests, type DigestReport, type NotifySettings } from "@/lib/notify";
+import { detectEndingSoonEvent, eventsToQueue, folderFromRecordPath, getNotifySettings, isBoughtListing, queueEventsForPath, sendDigests, type DigestReport, type NotifySettings } from "@/lib/notify";
 import { checkDue, priceHistoryAfter } from "@/lib/price-history";
 import { classifyFetchOutcome, confirmNotFoundEnded, jstDateKey, type CheckOutcome } from "@/lib/check-failure";
 import { fetchListing } from "@/lib/sources";
@@ -6,6 +6,16 @@ import { listAllStoredRecords, writeStoredRecord } from "@/lib/store";
 import type { ArchiveRecord, ParsedListing } from "@/lib/types";
 
 const DEFAULT_LIMIT = 20;
+
+/** 「落札・購入した」は外部へ取りに行かない。終了判定のロジック自体は変えない */
+export function isDueForDailyCheck(
+  record: Pick<ArchiveRecord, "availability" | "lastCheckedAt" | "checkAttemptAt" | "watchStatus">,
+  nowMs = Date.now(),
+): boolean {
+  if (isBoughtListing(record)) return false;
+  return checkDue(record, nowMs);
+}
+
 
 
 /** 取得した最新情報を取り込み、終了を検知したときは最終（落札）価格と終了日時を自動記録する */
@@ -114,7 +124,7 @@ export async function runDailyCheck(limit = DEFAULT_LIMIT, opts?: { baseUrl?: st
   const all = await listAllStoredRecords();
   const nowMs = Date.now();
   const due = all
-    .filter(({ record }) => checkDue(record, nowMs))
+    .filter(({ record }) => isDueForDailyCheck(record, nowMs))
     .sort((a, b) => {
       const ta = Date.parse(a.record.checkAttemptAt || a.record.lastCheckedAt || a.record.savedAt || "1970-01-01");
       const tb = Date.parse(b.record.checkAttemptAt || b.record.lastCheckedAt || b.record.savedAt || "1970-01-01");
@@ -138,7 +148,7 @@ export async function runDailyCheck(limit = DEFAULT_LIMIT, opts?: { baseUrl?: st
       if (before.availability !== "ended" && after.availability === "ended") endedDetected += 1;
       const events = eventsToQueue(before, after, nowIso);
       const folder = folderFromRecordPath(item.pathKey);
-      if (folder && after.favorite && after.availability !== "ended" && after.endTime) {
+      if (folder && after.favorite && !isBoughtListing(after) && after.availability !== "ended" && after.endTime) {
         let userSettings = settingsCache.get(folder);
         if (!userSettings) {
           userSettings = await getNotifySettings(folder);

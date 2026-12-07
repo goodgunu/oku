@@ -209,7 +209,7 @@ export function detectEndingSoonEvent(
   remindHours: number,
   nowMs = Date.now(),
 ): NotifyEvent | null {
-  if (!isFavoriteListing(record) || remindHours <= 0 || record.availability === "ended") return null;
+  if (isBoughtListing(record) || !isFavoriteListing(record) || remindHours <= 0 || record.availability === "ended") return null;
   if (!record.endTime) return null;
   const endMs = Date.parse(record.endTime);
   if (!Number.isFinite(endMs)) return null;
@@ -229,6 +229,21 @@ export function detectEndingSoonEvent(
 /** LINE通知の対象は、お気に入りに登録した出品だけ。価格の記録や掲載状況の更新とは別。 */
 export function isFavoriteListing(record: Pick<ArchiveRecord, "favorite"> | null | undefined): boolean {
   return record?.favorite === true;
+}
+
+/** 「落札・購入した」にした出品は、毎朝の確認と通知の対象外 */
+export function isBoughtListing(record: Pick<ArchiveRecord, "watchStatus"> | null | undefined): boolean {
+  return record?.watchStatus === "bought";
+}
+
+/** 送る直前に、「落札・購入した」出品のイベントを待ち行列から外す */
+export function filterEventsForBought(
+  events: NotifyEvent[],
+  records: ReadonlyArray<Pick<ArchiveRecord, "id" | "watchStatus">>,
+): NotifyEvent[] {
+  const bought = new Set(records.filter(isBoughtListing).map((r) => r.id));
+  if (bought.size === 0) return events;
+  return events.filter((ev) => !bought.has(ev.listingId));
 }
 
 /** 文面と出品ごとの条件に使う情報を、保存記録から足す */
@@ -254,6 +269,7 @@ export function eventsToQueue(
   after: ArchiveRecord,
   nowIso = new Date().toISOString(),
 ): NotifyEvent[] {
+  if (isBoughtListing(after) || isBoughtListing(before)) return [];
   if (!isFavoriteListing(after) && !isFavoriteListing(before)) return [];
   return enrichNotifyEvents(after, detectEvents(before, after, nowIso));
 }
@@ -311,7 +327,7 @@ export function weeklyRecap(records: ReadonlyArray<ArchiveRecord>, prefs: { minD
   const since = now.getTime() - WEEK_MS;
   const recap: WeeklyRecap = { dropCount: 0, dropYen: 0, endedCount: 0 };
   for (const record of records) {
-    if (record.favorite !== true) continue;
+    if (record.favorite !== true || isBoughtListing(record)) continue;
     const threshold = effectiveMinDropYen(record.notifyMinDropYen, prefs);
     const history = record.priceHistory ?? [];
     let listingDrop = 0;
@@ -614,10 +630,10 @@ export async function sendDigests(opts: {
       report.skippedUnlinked += 1;
       continue;
     }
-    const filtered = filterEventsForSettings(doc.events, settings);
+    const records = await listRecords(folder).catch(() => []);
+    const filtered = filterEventsForBought(filterEventsForSettings(doc.events, settings), records);
     let recap: WeeklyRecap | null = null;
     if (isMondayInTokyo(now) && filtered.length > 0) {
-      const records = await listRecords(folder).catch(() => []);
       recap = weeklyRecap(records, settings, now);
     }
     const text = digestText(filtered, opts.baseUrl, now, recap);

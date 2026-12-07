@@ -2,9 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   detectEvents,
+  detectEndingSoonEvent,
   eventsToQueue,
+  filterEventsForBought,
+  isBoughtListing,
   isFavoriteListing,
   mergeEvents,
+  weeklyRecap,
   type NotifyEvent,
 } from "../lib/notify";
 import type { ArchiveRecord } from "../lib/types";
@@ -105,4 +109,42 @@ test("同じ出品の値下げは1件にまとめ、終了したら値下げは�
     { kind: "ended", listingId: "u1", name: "カメラ", price: "15,000円", at: "c" },
   ]);
   assert.deepEqual(withEnd.map((e) => e.kind), ["ended"]);
+});
+
+test("「落札・購入した」出品は待ち行列に乗せず、たまっていた通知も送る前に外す", () => {
+  const before = listing({ favorite: true, priceYen: 15000, priceLabel: "15,000円" });
+  const dropped = listing({ favorite: true, priceYen: 12000, priceLabel: "12,000円" });
+  const boughtDrop = listing({ favorite: true, watchStatus: "bought", priceYen: 12000, priceLabel: "12,000円" });
+  assert.equal(isBoughtListing(listing({ watchStatus: "bought" })), true);
+  assert.equal(isBoughtListing(listing({ watchStatus: "watching" })), false);
+  assert.deepEqual(eventsToQueue({ ...before, watchStatus: "bought" }, boughtDrop, NOW), []);
+  assert.deepEqual(eventsToQueue(before, boughtDrop, NOW), []);
+  const queued = eventsToQueue({ ...before, favorite: true }, { ...dropped, favorite: true }, NOW);
+  assert.equal(queued.length, 1);
+  assert.deepEqual(
+    filterEventsForBought(queued, [{ id: before.id, watchStatus: "bought" }]),
+    [],
+  );
+  assert.equal(filterEventsForBought(queued, [{ id: before.id, watchStatus: "watching" }]).length, 1);
+  const soon = detectEndingSoonEvent(
+    listing({ favorite: true, watchStatus: "bought", endTime: "2026-11-14T03:00:00.000Z" }),
+    24,
+    Date.parse(NOW),
+  );
+  assert.equal(soon, null);
+  const recap = weeklyRecap(
+    [
+      listing({
+        favorite: true,
+        watchStatus: "bought",
+        priceHistory: [
+          { at: "2026-11-10T00:00:00.000Z", priceYen: 15000, priceLabel: "15,000円" },
+          { at: "2026-11-13T00:00:00.000Z", priceYen: 10000, priceLabel: "10,000円" },
+        ],
+      }),
+    ],
+    { minDropYen: 1000 },
+    new Date(NOW),
+  );
+  assert.deepEqual(recap, { dropCount: 0, dropYen: 0, endedCount: 0 });
 });

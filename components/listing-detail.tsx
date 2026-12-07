@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Copy, ExternalLink, RefreshCw, Search, Share } from "lucide-react";
 import { DescriptionSection, EquipmentTags } from "@/components/detail-blocks";
 import { PhotoGallery } from "@/components/photo-gallery";
@@ -11,6 +11,8 @@ import { ShareXSheet, XIcon } from "@/components/share-x-sheet";
 import { SpecChip } from "@/components/spec-chip";
 import { TagEditor } from "@/components/tag-editor";
 import { BidLimitField } from "@/components/bid-limit-field";
+import { ListingNeighbors, type NavItem } from "@/components/listing-neighbors";
+import { rememberRecentView } from "@/lib/recent-views";
 import { TargetPriceField } from "@/components/target-price-field";
 import { ConditionRankField } from "@/components/condition-rank-field";
 import { PurchaseMemoField } from "@/components/purchase-memo-field";
@@ -46,10 +48,12 @@ export function ListingDetail({
   initialListing,
   market = null,
   alternatives = [],
+  navItems = [],
 }: {
   initialListing: ArchiveRecord;
   market?: MarketEstimate | null;
   alternatives?: AlternativeCandidate[];
+  navItems?: NavItem[];
 }) {
   const router = useRouter();
   const [listing, setListing] = useState<ArchiveRecord>(initialListing);
@@ -65,6 +69,23 @@ export function ListingDetail({
   const [statusFlash, setStatusFlash] = useState(0);
   const [memoFlash, setMemoFlash] = useState(0);
   const [favPopRef, popFav] = usePop<HTMLButtonElement>();
+  const [seenId, setSeenId] = useState(initialListing.id);
+  if (initialListing.id !== seenId) {
+    setSeenId(initialListing.id);
+    setListing(initialListing);
+    setMemo(initialListing.memo || "");
+    setNewEntry("");
+    setSavedNotice("");
+    setChecking(false);
+    setCheckNote("");
+    setPickingPhotos(false);
+    setShareOpen(false);
+  }
+
+  useEffect(() => {
+    rememberRecentView({ id: listing.id, title: listing.title });
+  }, [listing.id, listing.title]);
+
 
   const badge =
     listing.availability === "live"
@@ -221,15 +242,18 @@ export function ListingDetail({
     <article className="space-y-6 pb-20">
       {/* ナビゲーション＆操作バー */}
       <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
         <Link
           href="/"
           transitionTypes={[NAV_BACK]}
-          className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-black/15 bg-white px-3.5 text-xs font-bold text-[#0f1419] shadow-2xs hover:bg-black/5"
+          className="inline-flex h-8 w-fit shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-black/15 bg-white px-3.5 text-xs font-bold text-[#0f1419] shadow-2xs hover:bg-black/5"
           data-control="back"
         >
           <ArrowLeft className="size-3.5" />
           保存した一覧
         </Link>
+        <ListingNeighbors currentId={listing.id} savedItems={navItems} />
+        </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
           <button

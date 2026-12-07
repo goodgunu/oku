@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { classify, countByFilter, type Filter } from "@/lib/classify";
 import { readCompare, writeCompare } from "@/lib/compare";
-import { SOURCE_TABS, WATCH_STATUS_LABELS, matchesQuery, sourceCounts, type SourceFilter } from "@/lib/library-filter";
+import { SOURCE_TABS, WATCH_STATUS_LABELS, matchesQuery, sourceCounts, type SourceFilter, type WatchFilter } from "@/lib/library-filter";
 import type { BulkAction } from "@/lib/bulk";
 import { hasTag, tagsInUse } from "@/lib/tags";
 import { matchingRuleQueries, recordMatchesRule, type WatchRule } from "@/lib/watchlist-shared";
@@ -13,13 +13,14 @@ import { DEFAULT_SORT, SORT_PRESETS, presetIdOf, sortListings, type SortState } 
 import { LibraryPager } from "@/components/library-pager";
 import { CheckMark, Collapse, FloatingField, NAV_FORWARD, SaveButton, SharedElement, Stagger, showToast, useCountUp, useExit, useFlipList, vtName } from "@/lib/motion";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, parsePageSize, type PageSize } from "@/lib/library-page";
+import { DENSITY_KEY, parseDensity, type ListDensity } from "@/lib/library-density";
 import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
 import { listingsToIcs } from "@/lib/end-calendar";
 import { endedPriceHeading, ENDED_STATUS_LABEL, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
 import { compareBidLimit } from "@/lib/bid-limit";
 import { compareTargetPrice } from "@/lib/target-price";
 import { CONDITION_RANK_LABELS, CONDITION_RANKS, effectiveConditionRank } from "@/lib/condition-rank";
-import type { ConditionRank } from "@/lib/types";
+import type { ConditionRank, WatchStatus } from "@/lib/types";
 import { formatPriceSum, libraryTotals, sumPrices } from "@/lib/listing-totals";
 import { BULK_SAVE_LIMIT, capBulkUrls, extractListingUrls, formatBulkSaveSummary } from "@/lib/bulk-urls";
 import { explainSaveError } from "@/lib/save-error";
@@ -67,6 +68,8 @@ export function LibraryList({
   const [query, setQuery] = useState("");
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [conditionRankFilter, setConditionRankFilter] = useState<ConditionRank | null>(null);
+  const [watchFilter, setWatchFilter] = useState<WatchFilter>("all");
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareMode, setCompareMode] = useState(false);
@@ -88,16 +91,29 @@ export function LibraryList({
     };
   }, []);
 
-  // 「/」で検索欄にフォーカス（入力中や修飾キーつきは無視。ヒントはパソコン幅だけ出す）
+  // 「/」で検索、「?」で案内、「Escape」で案内を閉じる（入力中や修飾キーつきは無視）
   useEffect(() => {
+    function inEditable(el: EventTarget | null): boolean {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+    }
     function onKey(e: KeyboardEvent) {
-      if (e.key !== "/" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const t = e.target;
-      if (t instanceof HTMLElement) {
-        const tag = t.tagName;
-        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t.isContentEditable) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "Escape") {
+        setShowShortcuts(false);
+        if (inEditable(e.target)) (e.target as HTMLElement).blur();
+        return;
       }
+      if (inEditable(e.target)) return;
+      if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
+        e.preventDefault();
+        setShowShortcuts((open) => !open);
+        return;
+      }
+      if (e.key !== "/" || e.shiftKey) return;
       e.preventDefault();
+      setShowShortcuts(false);
       searchRef.current?.focus();
     }
     window.addEventListener("keydown", onKey);
@@ -110,6 +126,14 @@ export function LibraryList({
       return parsePageSize(localStorage.getItem(PAGE_SIZE_KEY));
     } catch {
       return DEFAULT_PAGE_SIZE;
+    }
+  });
+  const [density, setDensity] = useState<ListDensity>(() => {
+    if (typeof window === "undefined") return "comfortable";
+    try {
+      return parseDensity(localStorage.getItem(DENSITY_KEY));
+    } catch {
+      return "comfortable";
     }
   });
   const [page, setPage] = useState(() =>
@@ -196,12 +220,13 @@ export function LibraryList({
     if (!matchesQuery(item, query)) return false;
     if (!hasTag(item, activeTag)) return false;
     if (conditionRankFilter && effectiveConditionRank(item) !== conditionRankFilter) return false;
+    if (watchFilter !== "all" && (item.watchStatus || "watching") !== watchFilter) return false;
     return true;
   });
 
   const shown = sortListings(filtered, sort, now);
   // 並べ替え・絞り込み・表示件数が変わったら1ページ目に戻す
-  const pageResetKey = JSON.stringify([query, sourceFilter, statusFilter, favoritesOnly, activeWatchOnly, activeTag, conditionRankFilter, sort, pageSize]);
+  const pageResetKey = JSON.stringify([query, sourceFilter, statusFilter, favoritesOnly, activeWatchOnly, activeTag, conditionRankFilter, watchFilter, sort, pageSize]);
   const [lastResetKey, setLastResetKey] = useState(pageResetKey);
   if (pageResetKey !== lastResetKey) {
     setLastResetKey(pageResetKey);
@@ -232,6 +257,15 @@ export function LibraryList({
     setPageSize(next);
     try {
       localStorage.setItem(PAGE_SIZE_KEY, String(next));
+    } catch {
+      // 保存できないブラウザでは、この画面の間だけ使う
+    }
+  }
+
+  function changeDensity(next: ListDensity) {
+    setDensity(next);
+    try {
+      localStorage.setItem(DENSITY_KEY, next);
     } catch {
       // 保存できないブラウザでは、この画面の間だけ使う
     }
@@ -501,7 +535,7 @@ export function LibraryList({
   }
 
   const hasExtraFilter =
-    statusFilter !== "all" || sourceFilter !== "all" || favoritesOnly || activeWatchOnly || Boolean(activeTag) || Boolean(conditionRankFilter) || Boolean(query.trim());
+    statusFilter !== "all" || sourceFilter !== "all" || favoritesOnly || activeWatchOnly || Boolean(activeTag) || Boolean(conditionRankFilter) || watchFilter !== "all" || Boolean(query.trim());
 
   function clearFilters() {
     setStatusFilter("all");
@@ -510,6 +544,7 @@ export function LibraryList({
     setWatchOnly(false);
     setTagFilter(null);
     setConditionRankFilter(null);
+    setWatchFilter("all");
     setQuery("");
   }
 
@@ -647,6 +682,26 @@ export function LibraryList({
       ) : null}
       {totalsLine ? <p className="text-xs font-bold tabular-nums text-ink/80">{totalsLine}</p> : null}
       {spendLine ? <p className="text-xs font-bold tabular-nums text-ink/80">{spendLine}</p> : null}
+
+      {showShortcuts ? (
+        <div
+          role="dialog"
+          aria-label="キーボードの使い方"
+          className="rounded-2xl border border-border bg-card p-4 shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="text-sm font-bold text-ink">キーボードの使い方</h3>
+            <button type="button" onClick={() => setShowShortcuts(false)} className="text-xs font-bold text-muted hover:text-ink">
+              閉じる
+            </button>
+          </div>
+          <ul className="mt-2 space-y-1.5 text-sm text-ink">
+            <li><kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[11px] font-bold">/</kbd> 一覧の検索欄に移る</li>
+            <li><kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[11px] font-bold">?</kbd> この案内を開く／閉じる</li>
+            <li><kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[11px] font-bold">Esc</kbd> 案内を閉じる。入力中ならそこから抜ける</li>
+          </ul>
+        </div>
+      ) : null}
 
       {/* 折りたたみ URL 追加フォーム */}
       {/* 高さ＋フェードで開閉（中身は小さめのフォームだけ） */}
@@ -911,6 +966,17 @@ export function LibraryList({
                     /
                   </kbd>
                 </div>
+                <button
+                  type="button"
+                  aria-pressed={showShortcuts}
+                  title="キーボードの使い方"
+                  onClick={() => setShowShortcuts((open) => !open)}
+                  className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold ${
+                    showShortcuts ? "border-ink bg-ink text-white" : "border-border bg-card text-muted hover:text-ink"
+                  }`}
+                >
+                  ?
+                </button>
                 <select
                   aria-label="並べ替え"
                   data-control="sort"
@@ -982,6 +1048,33 @@ export function LibraryList({
               </div>
             )}
 
+            {listings.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="検討の状態で絞る" data-control="watch-status-filter">
+                <span className="text-[11px] font-bold text-muted">検討</span>
+                {(["watching", "contacted", "passed", "bought"] as WatchStatus[]).map((st) => {
+                  const count = listings.filter((item) => (item.watchStatus || "watching") === st).length;
+                  if (count === 0) return null;
+                  const active = watchFilter === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setWatchFilter(active ? "all" : st)}
+                      className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-bold transition-colors ${
+                        active
+                          ? "border-[#ffdc00] bg-[#ffdc00] text-black"
+                          : "border-border bg-card text-muted hover:text-ink"
+                      }`}
+                    >
+                      {WATCH_STATUS_LABELS[st]}
+                      <span className="tabular-nums opacity-80">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {(hasExtraFilter || compareNotice) && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                 {hasExtraFilter ? (
@@ -1022,6 +1115,28 @@ export function LibraryList({
                 <span className="font-bold tabular-nums">{paged.total}</span>件中{" "}
                 <span className="font-bold tabular-nums">{paged.from}〜{paged.to}</span>件を表示
               </p>
+              <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex overflow-hidden rounded-lg border border-border" role="group" aria-label="一覧の詰まり方">
+                {([
+                  ["comfortable", "ゆったり"],
+                  ["compact", "コンパクト"],
+                ] as const).map(([id, label]) => {
+                  const active = density === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => changeDensity(id)}
+                      className={`h-11 px-3 text-xs font-bold ${
+                        active ? "bg-[#ffdc00] text-black" : "bg-card text-muted hover:text-ink"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
               <label className="flex items-center gap-2 text-sm">
                 <span className="text-muted text-xs font-bold">表示件数</span>
                 <select
@@ -1037,9 +1152,10 @@ export function LibraryList({
                   ))}
                 </select>
               </label>
+              </div>
             </div>
             {/* ページを替えると key が変わり、カードが上から順にふわっと入れ替わる（最初の10件まで時間差） */}
-            <Stagger as="ul" ref={listRef} key={paged.page} skip={3} className="min-w-0 space-y-3">
+            <Stagger as="ul" ref={listRef} key={`${paged.page}-${density}`} skip={3} className={`min-w-0 ${density === "compact" ? "space-y-1.5" : "space-y-3"}`}>
               {paged.items.map((item) => {
                 const first = item.photos[0];
                 const thumb = first?.key ? `/api/photo/${item.id}/0` : first?.url;
@@ -1055,7 +1171,9 @@ export function LibraryList({
                     key={item.id}
                     data-flip-id={item.id}
                     {...exit.itemProps(item.id)}
-                    className={`motion-card-lift flex min-w-0 gap-3 rounded-2xl border bg-card p-3 shadow-sm sm:p-4 ${
+                    className={`motion-card-lift flex min-w-0 rounded-2xl border bg-card shadow-sm ${
+                      density === "compact" ? "gap-2 p-2 sm:p-2.5" : "gap-3 p-3 sm:p-4"
+                    } ${
                       compared || (selectMode && selectedIds.includes(item.id))
                         ? "border-2 border-[#ffdc00] bg-[#FFFDF2]"
                         : "border-border hover:border-ink/20"
@@ -1079,7 +1197,7 @@ export function LibraryList({
                     <Link href={`/listings/${item.id}`} transitionTypes={[NAV_FORWARD]} className="motion-photo-hover flex min-w-0 flex-1 gap-3">
                       {/* 詳細の1枚目の写真とつながって見える（View Transitions。非対応ならふつうに切り替わる） */}
                       <SharedElement name={vtName("photo", item.id)}>
-                        <div className="motion-photo-zoom relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-border bg-background sm:h-24 sm:w-24">
+                        <div className={`motion-photo-zoom relative shrink-0 overflow-hidden rounded-xl border border-border bg-background ${density === "compact" ? "h-14 w-14 sm:h-16 sm:w-16" : "h-20 w-20 sm:h-24 sm:w-24"}`}>
                           {thumb ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={thumb} alt="" className="h-full w-full object-cover" />
@@ -1154,7 +1272,7 @@ export function LibraryList({
                             </span>
                           )}
                         </div>
-                        <p className="line-clamp-2 break-words text-sm font-bold leading-snug text-ink">{item.title}</p>
+                        <p className={`break-words text-sm font-bold leading-snug text-ink ${density === "compact" ? "line-clamp-1" : "line-clamp-2"}`}>{item.title}</p>
                         {displayPrice && displayPrice !== "—" ? (
                           <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-base font-extrabold tabular-nums text-ink">
                             {item.availability === "ended" ? (
@@ -1210,7 +1328,7 @@ export function LibraryList({
                             <span>終了 {item.endTimeLabel}</span>
                           )}
                           {item.condition && <span>状態: {item.condition}</span>}
-                          {item.shipping && <span>{item.shipping}</span>}
+                          {density !== "compact" && item.shipping && <span>{item.shipping}</span>}
                         </div>
                         {(item.tags?.length ?? 0) > 0 && (
                           <p className="mt-1 flex flex-wrap gap-1" aria-label="タグ">

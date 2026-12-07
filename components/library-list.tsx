@@ -14,7 +14,7 @@ import { LibraryPager } from "@/components/library-pager";
 import { CheckMark, Collapse, FloatingField, NAV_FORWARD, SaveButton, SharedElement, Stagger, showToast, useCountUp, useExit, useFlipList, vtName } from "@/lib/motion";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, parsePageSize, type PageSize } from "@/lib/library-page";
 import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
-import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
+import { endedPriceHeading, ENDED_STATUS_LABEL, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
 import { compareBidLimit } from "@/lib/bid-limit";
 import { formatPriceSum, libraryTotals, sumPrices } from "@/lib/listing-totals";
 import { explainSaveError } from "@/lib/save-error";
@@ -700,7 +700,7 @@ export function LibraryList({
                     [
                       ["all", "すべて"],
                       ["live", "出品中"],
-                      ["ended", "終了"],
+                      ["ended", "掲載終了"],
                     ] as const
                   ).map(([k, label], idx) => {
                     const active = statusFilter === k;
@@ -1212,7 +1212,7 @@ function AvailabilityBadge({ value }: { value: ArchiveRecord["availability"] }) 
     return <span className="rounded bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">出品中</span>;
   }
   if (value === "ended") {
-    return <span className="rounded bg-ended px-1.5 py-0.5 text-[10px] font-bold text-white">終了</span>;
+    return <span className="rounded bg-ended px-1.5 py-0.5 text-[10px] font-bold text-white" title={ENDED_STATUS_LABEL}>{ENDED_STATUS_LABEL}</span>;
   }
   return <span className="rounded bg-border px-1.5 py-0.5 text-[10px] font-bold text-muted">不明</span>;
 }

@@ -266,3 +266,52 @@ export function buildPriceTimeline(item: {
 
   return { steps, summaryText, diffYen, isEnded };
 }
+
+/** 詳細・一覧で使う終了の言い方。記録は残っていることを添える */
+export const ENDED_STATUS_LABEL = "掲載終了（記録は残っています）";
+
+/** ISO 日時を JST の「YYYY年M月D日 HH:MM」（日本時間）で出す。title 属性向け */
+export function formatDateTimeJstExact(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  const parts = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(ms));
+  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${pick("year")}年${pick("month")}月${pick("day")}日 ${pick("hour")}:${pick("minute")}（日本時間）`;
+}
+
+export type RelativeTime = {
+  label: string;
+  exact: string;
+  iso: string;
+};
+
+/** 相対の言い方（3日前など）。exact は正確な日本時間。30日以上は日付そのもの */
+export function formatRelativeTime(iso: string | null | undefined, nowMs: number): RelativeTime | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  const exact = formatDateTimeJstExact(iso);
+  if (!exact) return null;
+  const diff = nowMs - ms;
+  const future = diff < 0;
+  const abs = Math.abs(diff);
+  const minutes = Math.floor(abs / 60_000);
+  const hours = Math.floor(abs / 3_600_000);
+  const days = Math.floor(abs / 86_400_000);
+  let label: string;
+  if (minutes < 1) label = future ? "まもなく" : "たった今";
+  else if (minutes < 60) label = future ? `あと${minutes}分` : `${minutes}分前`;
+  else if (hours < 24) label = future ? `あと${hours}時間` : `${hours}時間前`;
+  else if (days < 30) label = future ? `あと${days}日` : `${days}日前`;
+  else label = exact.replace("（日本時間）", "").trim();
+  return { label, exact, iso };
+}

@@ -5,7 +5,7 @@ import { messageFromClerkXError, X_ALREADY_USED_MESSAGE } from "../lib/clerk-x-e
 import { resolveClerkAccountKey } from "../lib/current-user";
 import { COMPARE_ROWS, bestIds } from "../lib/compare-rows";
 import { matchesQuery, sourceCounts } from "../lib/library-filter";
-import { buildPriceTimeline, endedPriceHeading, formatDateTimeJst, formatElapsedDays, formatEndedDate, formatRemainingTime, latestCheckedAt } from "../lib/format";
+import { buildPriceTimeline, endedPriceHeading, ENDED_STATUS_LABEL, formatDateTimeJst, formatElapsedDays, formatEndedDate, formatRelativeTime, formatRemainingTime, latestCheckedAt } from "../lib/format";
 import { buildListingsCsv, buildPrintableHtml } from "../lib/export";
 import { applyRefreshResult } from "../lib/daily-check";
 import { sortListings } from "../lib/library-sort";
@@ -333,4 +333,16 @@ test("buildListingsCsv and buildPrintableHtml export saved listings safely", () 
   assert.ok(!html.includes("タグ："));
   const taggedHtml = buildPrintableHtml([{ ...rec, tags: ["本命", "保留"] }], "2026-12-03T06:00:00.000Z");
   assert.ok(taggedHtml.includes("タグ：#本命 #保留"));
+});
+
+test("formatRelativeTime prefers relative labels and keeps exact JST in exact", () => {
+  const now = Date.parse("2026-12-07T01:00:00.000Z"); // 10:00 JST
+  const hourAgo = formatRelativeTime("2026-12-07T00:00:00.000Z", now);
+  assert.equal(hourAgo?.label, "1時間前");
+  assert.equal(hourAgo?.exact, "2026年12月7日 09:00（日本時間）");
+  const daysAgo = formatRelativeTime("2026-12-04T01:00:00.000Z", now);
+  assert.equal(daysAgo?.label, "3日前");
+  const justNow = formatRelativeTime("2026-12-07T00:59:30.000Z", now);
+  assert.equal(justNow?.label, "たった今");
+  assert.equal(ENDED_STATUS_LABEL, "掲載終了（記録は残っています）");
 });

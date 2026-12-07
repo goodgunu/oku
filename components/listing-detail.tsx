@@ -15,7 +15,7 @@ import { NotifyThresholdCard } from "@/components/notify-threshold-card";
 import { formatYen } from "@/lib/format";
 import { AnimatedPrice, CheckMark, NAV_BACK, showToast, useInView, usePop, vtName } from "@/lib/motion";
 import { WATCH_STATUS_LABELS } from "@/lib/library-filter";
-import { buildPriceTimeline, endedPriceHeading, formatElapsedDays, formatEndedDate } from "@/lib/format";
+import { buildPriceTimeline, endedPriceHeading, ENDED_STATUS_LABEL, formatElapsedDays, formatEndedDate, formatRelativeTime } from "@/lib/format";
 import { priceChange } from "@/lib/price-history";
 import { classify } from "@/lib/classify";
 import { similarSearchUrl, type MarketEstimate } from "@/lib/similar";
@@ -51,7 +51,7 @@ export function ListingDetail({
     listing.availability === "live"
       ? { label: "出品中", className: "bg-live text-white" }
       : listing.availability === "ended"
-        ? { label: "終了", className: "bg-ended text-white" }
+        ? { label: ENDED_STATUS_LABEL, className: "bg-ended text-white" }
         : { label: "不明", className: "bg-border text-muted" };
 
   const change = priceChange(listing);
@@ -334,7 +334,7 @@ export function ListingDetail({
             }
           >
             {listing.availability === "ended"
-              ? "掲載終了"
+              ? ENDED_STATUS_LABEL
               : listing.availability === "live"
                 ? "出品中"
                 : "まだ確認していません"}
@@ -348,6 +348,34 @@ export function ListingDetail({
           >
             {change.deltaText}（{change.fromText} → {change.toText}）
           </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink">
+        {listing.sourceUrl ? (
+          <a
+            href={listing.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-bold underline decoration-[#ffdc00] decoration-2 underline-offset-2"
+          >
+            元のページを開く
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+          </a>
+        ) : (
+          <span className="font-bold text-muted">元のページのURLはありません</span>
+        )}
+        {formatRelativeTime(listing.savedAt, now) ? (
+          <time dateTime={listing.savedAt} title={formatRelativeTime(listing.savedAt, now)!.exact}>
+            保存 {formatRelativeTime(listing.savedAt, now)!.label}
+          </time>
+        ) : null}
+        {formatRelativeTime(listing.lastCheckedAt, now) ? (
+          <time dateTime={listing.lastCheckedAt} title={formatRelativeTime(listing.lastCheckedAt, now)!.exact}>
+            最終確認 {formatRelativeTime(listing.lastCheckedAt, now)!.label}
+          </time>
+        ) : (
+          <span className="text-muted">最終確認はまだありません</span>
         )}
       </div>
 
@@ -654,9 +682,13 @@ export function ListingDetail({
           <ul className="space-y-1.5 pt-1 text-xs">
             {listing.memoEntries!.map((entry, idx) => (
               <li key={`${entry.at}-${idx}`} className="rounded-lg bg-background px-3 py-2">
-                <span className="mr-2 text-[11px] tabular-nums text-muted">
-                  {new Date(entry.at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}
-                </span>
+                <time
+                  className="mr-2 text-[11px] tabular-nums text-muted"
+                  dateTime={entry.at}
+                  title={formatRelativeTime(entry.at, now)?.exact || entry.at}
+                >
+                  {formatRelativeTime(entry.at, now)?.label || entry.at}
+                </time>
                 <span className="text-ink">{entry.text}</span>
               </li>
             ))}
@@ -665,8 +697,29 @@ export function ListingDetail({
       </section>
 
       <p className="text-xs text-muted">
-        保存: {new Date(listing.savedAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })} · 更新:{" "}
-        {new Date(listing.updatedAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}
+        {formatRelativeTime(listing.savedAt, now) ? (
+          <time dateTime={listing.savedAt} title={formatRelativeTime(listing.savedAt, now)!.exact}>
+            保存 {formatRelativeTime(listing.savedAt, now)!.label}
+          </time>
+        ) : null}
+        {formatRelativeTime(listing.lastCheckedAt, now) ? (
+          <>
+            {" · "}
+            <time dateTime={listing.lastCheckedAt} title={formatRelativeTime(listing.lastCheckedAt, now)!.exact}>
+              最終確認 {formatRelativeTime(listing.lastCheckedAt, now)!.label}
+            </time>
+          </>
+        ) : (
+          " · 最終確認はまだありません"
+        )}
+        {formatRelativeTime(listing.updatedAt, now) ? (
+          <>
+            {" · "}
+            <time dateTime={listing.updatedAt} title={formatRelativeTime(listing.updatedAt, now)!.exact}>
+              更新 {formatRelativeTime(listing.updatedAt, now)!.label}
+            </time>
+          </>
+        ) : null}
       </p>
 
       {/* 下部固定アクションバー（のこす共通） */}

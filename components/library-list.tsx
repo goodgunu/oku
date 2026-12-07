@@ -7,6 +7,7 @@ import { classify, countByFilter, type Filter } from "@/lib/classify";
 import { readCompare, writeCompare } from "@/lib/compare";
 import { SOURCE_TABS, WATCH_STATUS_LABELS, matchesQuery, sourceCounts, type SourceFilter } from "@/lib/library-filter";
 import { hasTag, tagsInUse } from "@/lib/tags";
+import { matchingRuleQueries, recordMatchesRule, type WatchRule } from "@/lib/watchlist-shared";
 import { DEFAULT_SORT, SORT_PRESETS, presetIdOf, sortListings, type SortState } from "@/lib/library-sort";
 import { LibraryPager } from "@/components/library-pager";
 import { CheckMark, Collapse, FloatingField, NAV_FORWARD, SaveButton, SharedElement, Stagger, useCountUp, useExit, useFlipList, vtName } from "@/lib/motion";
@@ -37,13 +38,20 @@ function sourceBadgeClass(source: ArchiveRecord["source"]): string {
   }
 }
 
-export function LibraryList({ listings: initialListings }: { listings: ArchiveRecord[] }) {
+export function LibraryList({
+  listings: initialListings,
+  watchRules = [],
+}: {
+  listings: ArchiveRecord[];
+  watchRules?: WatchRule[];
+}) {
   const router = useRouter();
   const [listings, setListings] = useState<ArchiveRecord[]>(initialListings);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<Filter>("all");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [watchOnly, setWatchOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
@@ -117,16 +125,27 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
   }, []);
 
   const counts = countByFilter(listings, now);
-  const srcCounts = sourceCounts(listings, statusFilter, query, favoritesOnly, now, tagFilter);
   const usedTags = tagsInUse(listings);
   // 選んでいたタグが消えたら絞り込みも外す
   const activeTag = tagFilter && usedTags.some((t) => t.tag.toLowerCase() === tagFilter.toLowerCase()) ? tagFilter : null;
   const favoriteCount = listings.filter((item) => item.favorite).length;
+  const watchMatchCount =
+    watchRules.length > 0 ? listings.filter((item) => watchRules.some((rule) => recordMatchesRule(rule, item))).length : 0;
+  const activeWatchOnly = watchOnly && watchMatchCount > 0;
+  const srcCounts = sourceCounts(
+    activeWatchOnly ? listings.filter((item) => watchRules.some((rule) => recordMatchesRule(rule, item))) : listings,
+    statusFilter,
+    query,
+    favoritesOnly,
+    now,
+    tagFilter,
+  );
 
   const filtered = listings.filter((item) => {
     if (statusFilter !== "all" && classify(item, now) !== statusFilter) return false;
     if (sourceFilter !== "all" && (item.source || "yahoo-auction") !== sourceFilter) return false;
     if (favoritesOnly && !item.favorite) return false;
+    if (activeWatchOnly && !watchRules.some((rule) => recordMatchesRule(rule, item))) return false;
     if (!matchesQuery(item, query)) return false;
     if (!hasTag(item, activeTag)) return false;
     return true;
@@ -134,7 +153,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
 
   const shown = sortListings(filtered, sort, now);
   // 並べ替え・絞り込み・表示件数が変わったら1ページ目に戻す
-  const pageResetKey = JSON.stringify([query, sourceFilter, statusFilter, favoritesOnly, activeTag, sort, pageSize]);
+  const pageResetKey = JSON.stringify([query, sourceFilter, statusFilter, favoritesOnly, activeWatchOnly, activeTag, sort, pageSize]);
   const [lastResetKey, setLastResetKey] = useState(pageResetKey);
   if (pageResetKey !== lastResetKey) {
     setLastResetKey(pageResetKey);
@@ -267,7 +286,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
   }
 
   const hasExtraFilter =
-    statusFilter !== "all" || sourceFilter !== "all" || favoritesOnly || Boolean(activeTag) || Boolean(query.trim());
+    statusFilter !== "all" || sourceFilter !== "all" || favoritesOnly || activeWatchOnly || Boolean(activeTag) || Boolean(query.trim());
 
   function exportCsv() {
     const target = shown.length > 0 ? shown : listings;
@@ -527,6 +546,22 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                   お気に入り（{favoriteCount}）
                 </button>
 
+                {watchMatchCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setWatchOnly((v) => !v)}
+                    aria-pressed={activeWatchOnly}
+                    data-control="watch-match"
+                    className={`inline-flex h-9 items-center gap-1 rounded-lg border px-3 text-xs font-bold transition ${
+                      activeWatchOnly
+                        ? "border-emerald-600 bg-emerald-100 text-emerald-900"
+                        : "border-border bg-card text-muted hover:text-ink"
+                    }`}
+                  >
+                    ウォッチ一致（{watchMatchCount}）
+                  </button>
+                )}
+
                 <button
                   type="button"
                   aria-pressed={compareMode || compareIds.length > 0}
@@ -606,6 +641,7 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                         setStatusFilter("all");
                         setSourceFilter("all");
                         setFavoritesOnly(false);
+                        setWatchOnly(false);
                         setTagFilter(null);
                         setQuery("");
                       }}
@@ -696,6 +732,17 @@ export function LibraryList({ listings: initialListings }: { listings: ArchiveRe
                               {WATCH_STATUS_LABELS[item.watchStatus]}
                             </span>
                           )}
+                          {watchRules.length > 0 && (() => {
+                            const hits = matchingRuleQueries(watchRules, item);
+                            return hits.length > 0 ? (
+                              <span
+                                className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800"
+                                title={`ウォッチ条件：${hits.join("、")}`}
+                              >
+                                ウォッチ一致
+                              </span>
+                            ) : null;
+                          })()}
                           {remaining && (
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${

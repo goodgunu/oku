@@ -10,6 +10,7 @@ import { WatchlistPanel } from "@/components/watchlist-panel";
 import { identity } from "@/lib/current-user";
 import { latestCheckedAt } from "@/lib/format";
 import { listRecords } from "@/lib/store";
+import { listWatchRules } from "@/lib/watchlist";
 
 export const dynamic = "force-dynamic";
 
@@ -21,20 +22,23 @@ export default async function HomePage() {
   const id = await identity();
   if (id.state !== "ok") return <LoginGate state={id.state} withLineCard landing />;
   const user = id.user;
-  const listings = await listRecords(user.folder);
+  const [listings, watchRules] = await Promise.all([
+    listRecords(user.folder),
+    listWatchRules(user.folder).catch(() => []),
+  ]);
   const { lastCheckedAt, checkedCount } = latestCheckedAt(listings);
 
   return (
     <div className="space-y-6 pb-16">
       <section className="space-y-3">
-        <LibraryList listings={listings} />
+        <LibraryList listings={listings} watchRules={watchRules} />
       </section>
       <NotifySettingCard
         lastCheckedAt={lastCheckedAt}
         checkedCount={checkedCount}
         totalCount={listings.length}
       />
-      <WatchlistPanel listings={listings} />
+      <WatchlistPanel listings={listings} initialRules={watchRules} />
       <BookmarkletCard />
       <div id="line-add-card" className="scroll-mt-4">
         <LineAddCard />

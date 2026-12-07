@@ -73,18 +73,36 @@ export function buildWatchSearchLinks(rule: Pick<WatchRule, "kind" | "query" | "
   });
 }
 
+type MatchRecord = Pick<ArchiveRecord, "title" | "seller" | "category" | "source"> & { sellerId?: string };
+
+function fold(text: string): string {
+  return text.normalize("NFKC").toLowerCase();
+}
+
+/** 保存した1件が、このウォッチ条件に一致するか（キーワードは空白で区切った言葉がすべて含まれること） */
+export function recordMatchesRule(rule: Pick<WatchRule, "kind" | "query" | "source">, r: MatchRecord): boolean {
+  const recordSource: SourceId = r.source || "yahoo-auction";
+  if (rule.source !== "all" && recordSource !== rule.source) return false;
+  const words = fold(rule.query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  if (rule.kind === "seller") {
+    const hay = fold(`${r.seller || ""} ${r.sellerId || ""}`);
+    return words.every((w) => hay.includes(w));
+  }
+  const hay = fold(`${r.title || ""} ${r.category || ""} ${r.seller || ""}`);
+  return words.every((w) => hay.includes(w));
+}
+
+/** 一致したウォッチ条件の文言（重複なし） */
+export function matchingRuleQueries(rules: Pick<WatchRule, "kind" | "query" | "source">[], r: MatchRecord): string[] {
+  const out: string[] = [];
+  for (const rule of rules) {
+    if (recordMatchesRule(rule, r) && !out.includes(rule.query)) out.push(rule.query);
+  }
+  return out;
+}
+
 /** 保存済み一覧のうち、このウォッチ条件に一致する件数を数える */
-export function countMatchingRecords(
-  rule: Pick<WatchRule, "kind" | "query" | "source">,
-  records: Pick<ArchiveRecord, "title" | "seller" | "category" | "source">[],
-): number {
-  const needle = rule.query.toLowerCase();
-  return records.filter((r) => {
-    if (rule.source !== "all" && r.source !== rule.source) return false;
-    if (rule.kind === "seller") {
-      return (r.seller || "").toLowerCase().includes(needle);
-    }
-    const hay = `${r.title || ""} ${r.category || ""} ${r.seller || ""}`.toLowerCase();
-    return hay.includes(needle);
-  }).length;
+export function countMatchingRecords(rule: Pick<WatchRule, "kind" | "query" | "source">, records: MatchRecord[]): number {
+  return records.filter((r) => recordMatchesRule(rule, r)).length;
 }

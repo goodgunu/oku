@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useExit, useFlipList } from "@/lib/motion";
 import {
@@ -13,6 +14,8 @@ import type { ArchiveRecord } from "@/lib/types";
 
 type Props = {
   listings: Pick<ArchiveRecord, "title" | "seller" | "category" | "source">[];
+  /** サーバーで読み込んだ条件（渡されたら最初の取得を省く） */
+  initialRules?: WatchRule[];
 };
 
 const SOURCE_LABELS: Record<WatchSource, string> = {
@@ -23,9 +26,10 @@ const SOURCE_LABELS: Record<WatchSource, string> = {
   jmty: "ジモティー",
 };
 
-export function WatchlistPanel({ listings }: Props) {
-  const [rules, setRules] = useState<WatchRule[]>([]);
-  const [loading, setLoading] = useState(true);
+export function WatchlistPanel({ listings, initialRules }: Props) {
+  const router = useRouter();
+  const [rules, setRules] = useState<WatchRule[]>(initialRules ?? []);
+  const [loading, setLoading] = useState(!initialRules);
   const [kind, setKind] = useState<WatchKind>("keyword");
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<WatchSource>("all");
@@ -33,6 +37,7 @@ export function WatchlistPanel({ listings }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (initialRules) return;
     let cancelled = false;
     fetch("/api/watchlist", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -48,7 +53,7 @@ export function WatchlistPanel({ listings }: Props) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialRules]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -71,6 +76,7 @@ export function WatchlistPanel({ listings }: Props) {
       } else {
         setRules(Array.isArray(data.rules) ? data.rules : rules);
         setQuery("");
+        router.refresh(); // 一覧の「ウォッチ一致」にも反映する
       }
     } catch {
       setError("通信に失敗しました。");
@@ -88,7 +94,10 @@ export function WatchlistPanel({ listings }: Props) {
     setBusy(true);
     try {
       const res = await fetch(`/api/watchlist?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (res.ok) exit.remove(id);
+      if (res.ok) {
+        exit.remove(id);
+        router.refresh();
+      }
     } finally {
       setBusy(false);
     }
@@ -113,7 +122,7 @@ export function WatchlistPanel({ listings }: Props) {
         </summary>
 
         <p className="mt-2 text-xs leading-5 text-muted">
-          探している型番や気になる出品者IDを登録しておくと、各サイトの新着順ページをワンタップで開けます。保存済みの出品に一致する件数も表示します。
+          探している型番や気になる出品者IDを登録しておくと、「今日の新着を見る」で各サイトの新着順ページをワンタップで開けます。保存した出品が条件に合うと、一覧に「ウォッチ一致」と出ます。
         </p>
 
         <form onSubmit={onSubmit} className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -190,16 +199,18 @@ export function WatchlistPanel({ listings }: Props) {
                       削除
                     </button>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-2" data-control="watch-links">
                     {links.map((lk) => (
                       <a
                         key={lk.source}
                         href={lk.url}
                         target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center rounded-full border border-border bg-card px-2.5 py-1 text-xs font-bold text-ink hover:border-ink"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-10 items-center gap-1 rounded-full bg-[#ffdc00] px-3.5 py-1.5 text-xs font-bold text-black shadow-2xs hover:bg-[#f5c400] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                       >
-                        {lk.label} ↗
+                        今日の新着を見る
+                        <span className="font-medium opacity-70">（{SOURCE_LABELS[lk.source]}）</span>
+                        <span aria-hidden="true">↗</span>
                       </a>
                     ))}
                   </div>

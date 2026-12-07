@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, ExternalLink, RefreshCw, Search, Share } from "lucide-react";
+import { ArrowLeft, Copy, ExternalLink, RefreshCw, Search, Share } from "lucide-react";
 import { DescriptionSection, EquipmentTags } from "@/components/detail-blocks";
 import { PhotoGallery } from "@/components/photo-gallery";
 import { PhotoPicker } from "@/components/photo-picker";
@@ -174,6 +174,20 @@ export function ListingDetail({
     }
   }
 
+  async function copySourceUrl() {
+    const url = listing.sourceUrl;
+    if (!url) {
+      showToast("コピーできるURLがありません");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("URLをコピーしました");
+    } catch {
+      showToast("コピーできませんでした。元ページのリンクから開いてください");
+    }
+  }
+
   async function removeListing() {
     if (!confirm("この出品メモを消しますか？")) return;
     await fetch(`/api/library/${listing.id}`, { method: "DELETE" });
@@ -236,6 +250,16 @@ export function ListingDetail({
           >
             <Share className="size-3.5" />
             共有
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void copySourceUrl()}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-background"
+            data-control="copy-url"
+          >
+            <Copy className="size-3.5" aria-hidden="true" />
+            URLをコピー
           </button>
 
           <button

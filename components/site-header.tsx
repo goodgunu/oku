@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { AccountButton } from "@/components/account-button";
 import { Wordmark } from "@/components/wordmark";
 import { guardOnceClick } from "@/lib/once-click";
-import { ThemeToggle } from "@/lib/theme/theme-toggle";
+import { DisplaySettings } from "@/lib/theme/display-settings";
 
 const PILL =
   "h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-black/20 bg-black/[0.05] px-3.5 text-xs font-bold leading-none text-ink hover:bg-black/10";
@@ -30,7 +30,7 @@ function SignedOutNav({ placeholder = false }: { placeholder?: boolean }) {
       aria-hidden={placeholder ? true : undefined}
       inert={placeholder ? true : undefined}
     >
-      <ThemeToggle storageKey="oku-theme" className="-mr-1 text-ink" />
+      <DisplaySettings storageKey="oku-theme" className="-mr-1 text-ink" />
       <a
         href="/api/auth/line-login?next=%2F"
         className="inline-flex h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs font-bold text-white shadow-xs sm:gap-1.5 sm:px-4 sm:text-sm"
@@ -93,7 +93,7 @@ export function SiteHeader() {
             <Link href="/compare" className={`hidden sm:inline-flex ${PILL}`}>
               比較
             </Link>
-            <ThemeToggle storageKey="oku-theme" className="text-ink" />
+            <DisplaySettings storageKey="oku-theme" className="text-ink" />
             <AccountButton signedIn={signedIn} clerkActive={clerkActive} />
           </div>
         ) : (

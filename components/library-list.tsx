@@ -17,6 +17,7 @@ import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
 import { endedPriceHeading, ENDED_STATUS_LABEL, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
 import { compareBidLimit } from "@/lib/bid-limit";
 import { formatPriceSum, libraryTotals, sumPrices } from "@/lib/listing-totals";
+import { BULK_SAVE_LIMIT, capBulkUrls, extractListingUrls, formatBulkSaveSummary } from "@/lib/bulk-urls";
 import { explainSaveError } from "@/lib/save-error";
 import { AddToHomeGuide } from "@/components/add-to-home-guide";
 import { TagEditor } from "@/components/tag-editor";
@@ -229,48 +230,113 @@ export function LibraryList({
     }
   }
 
-  // 「おく」ボタン（SaveButton）から呼ぶ。失敗は throw して、ボタンに「保存できませんでした」を出す
+  // 「おく」ボタン（SaveButton）から呼ぶ。失敗は throw して、ボタンに「保存できませんでした」を出す。
+  // まとめて保存も、1件ずつ今までどおり { url } で /api/archive に送る（入力の形は変えない）。
   async function addListing() {
-    const target = addUrl.trim();
+    const raw = addUrl.trim();
     if (addBusy) return;
-    if (!target) {
+    if (!raw) {
       const explained = explainSaveError("出品ページのURLを入れてください。");
       setAddError(explained.title);
       setAddErrorNext(explained.next);
       throw new Error("empty");
     }
+    const extracted = extractListingUrls(raw);
+    const all = extracted.length > 0 ? extracted : [raw];
+    const { urls, omitted } = capBulkUrls(all);
+
     setAddBusy(true);
     setAddMessage(null);
     setAddError(null);
     setAddErrorNext(null);
     setPendingSave(null);
     try {
-      const response = await fetch("/api/archive", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ url: target }),
-        cache: "no-store",
-      });
-      const data = (await response.json().catch(() => null)) as ArchiveResponse | null;
-      if (!data || data.status === "error") {
-        const explained = explainSaveError(data?.message || "保存できませんでした。", response.status);
+      const results: { url: string; data: ArchiveResponse | null; status?: number; network?: boolean }[] = [];
+      for (const url of urls) {
+        try {
+          const response = await fetch("/api/archive", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ url }),
+            cache: "no-store",
+          });
+          const data = (await response.json().catch(() => null)) as ArchiveResponse | null;
+          results.push({ url, data, status: response.status });
+        } catch {
+          results.push({ url, data: null, network: true });
+        }
+      }
+
+      const savedRecords: ArchiveRecord[] = [];
+      let saved = 0;
+      let updated = 0;
+      let failed = 0;
+      const failedUrls: string[] = [];
+      let firstError: { title: string; next: string } | null = null;
+
+      for (const result of results) {
+        const data = result.data;
+        if (!data || data.status === "error") {
+          failed += 1;
+          failedUrls.push(result.url);
+          if (!firstError) {
+            const explained = result.network
+              ? explainSaveError("通信に失敗しました。もう一度試してください。")
+              : explainSaveError(data?.message || "保存できませんでした。", result.status);
+            firstError = explained;
+          }
+          continue;
+        }
+        const existed = Boolean(data.alreadySaved) || listings.some((item) => item.id === data.record?.id);
+        if (existed) updated += 1;
+        else saved += 1;
+        if (data.record) savedRecords.push(data.record);
+      }
+
+      if (savedRecords.length > 0) {
+        setListings((prev) => {
+          const seen = new Set<string>();
+          const next: ArchiveRecord[] = [];
+          for (const rec of savedRecords) {
+            if (seen.has(rec.id)) continue;
+            seen.add(rec.id);
+            next.push(rec);
+          }
+          return [...next, ...prev.filter((item) => !seen.has(item.id))];
+        });
+        setJustAddedId(savedRecords[0].id);
+      }
+
+      const leftover = [...failedUrls, ...all.slice(urls.length)];
+      setAddUrl(leftover.join("\n"));
+
+      if (saved === 0 && updated === 0) {
+        const explained = firstError ?? explainSaveError("保存できませんでした。");
         setAddError(explained.title);
-        setAddErrorNext(explained.next);
+        setAddErrorNext(
+          omitted > 0
+            ? `${explained.next} 一度に保存できるのは${BULK_SAVE_LIMIT}件までです。残りのURLは欄に残しています。`
+            : explained.next,
+        );
         throw new Error("archive-error");
       }
-      const existed = Boolean(data.alreadySaved) || listings.some((item) => item.id === data.record?.id);
-      const note = data.status === "ended" ? "（終了済みとして保存）" : "";
-      setAddMessage(
-        existed
-          ? `この出品はすでに保存してあります。内容を更新しました${note}。`
-          : `保存しました${note}: ${data.record?.title || data.record?.id}`,
-      );
-      setAddUrl("");
-      if (data.record) {
-        const rec = data.record;
-        setListings((prev) => [rec, ...prev.filter((item) => item.id !== rec.id)]);
-        setJustAddedId(rec.id);
-        setPendingSave(rec);
+
+      if (all.length === 1 && failed === 0) {
+        const rec = savedRecords[0];
+        const note = results[0]?.data?.status === "ended" ? "（終了済みとして保存）" : "";
+        setAddMessage(
+          updated > 0
+            ? `この出品はすでに保存してあります。内容を更新しました${note}。`
+            : `保存しました${note}: ${rec?.title || rec?.id}`,
+        );
+        if (rec) setPendingSave(rec);
+      } else {
+        setAddMessage(formatBulkSaveSummary({ saved, updated, failed, omitted }));
+        if (saved === 1 && updated === 0 && savedRecords[0]) setPendingSave(savedRecords[0]);
+        if (failed > 0 && firstError) {
+          setAddError(firstError.title);
+          setAddErrorNext(firstError.next);
+        }
       }
       router.refresh();
     } catch (e) {
@@ -555,10 +621,11 @@ export function LibraryList({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
             {/* フォーカスでラベルが上に浮く。エラーの時は小さく震える */}
             <FloatingField
+              as="textarea"
+              rows={3}
               id="yahoo-url"
-              type="url"
               label="出品ページのURL"
-              hint="ヤフオク・PayPayフリマ・ジモティー・メルカリに対応"
+              hint="複数のURLは、改行や空白で区切って貼れます。一度に5件まで。"
               error={addError || undefined}
               value={addUrl}
               onChange={(e) => {

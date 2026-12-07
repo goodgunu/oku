@@ -149,7 +149,7 @@ test("publicListingOf omits private memo and seller", () => {
 test("formatRemainingTime, endedPriceHeading, and ending-asc sort work", () => {
   const now = Date.parse("2026-11-26T12:00:00.000Z");
   assert.deepEqual(formatRemainingTime("2026-11-26T12:45:00.000Z", now), { label: "あと45分", urgent: true });
-  assert.deepEqual(formatRemainingTime("2026-11-26T15:30:00.000Z", now), { label: "あと3時間", urgent: false });
+  assert.deepEqual(formatRemainingTime("2026-11-26T15:30:00.000Z", now), { label: "あと3時間", urgent: true });
   assert.deepEqual(formatRemainingTime("2026-11-28T15:00:00.000Z", now), { label: "あと2日", urgent: false });
   assert.equal(formatRemainingTime("2026-11-26T11:00:00.000Z", now), null);
 

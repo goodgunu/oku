@@ -31,7 +31,7 @@ export function formatRemainingTime(endTime: string | null | undefined, nowMs: n
   }
   const hours = Math.floor(diffMs / 3_600_000);
   if (hours < 24) {
-    return { label: `あと${hours}時間`, urgent: false };
+    return { label: `あと${hours}時間`, urgent: true };
   }
   const days = Math.floor(hours / 24);
   return { label: `あと${days}日`, urgent: false };

@@ -84,3 +84,19 @@ test("3件に満たないときは出さない", () => {
   const target = { id: "x", title: "iPhone 15 Pro", category: "" };
   assert.equal(marketEstimate(target, [rec("1", "iPhone 15 Pro", { finalPriceYen: 1 }), rec("2", "iPhone 15 Pro", { finalPriceYen: 2 })], NOW), null);
 });
+
+import { formatRemainingTime } from "../lib/format";
+
+test("残り時間：24時間未満は赤め（urgent）、それ以上は通常。終了時刻なし・過ぎたものは出さない", () => {
+  const now = Date.parse("2026-12-07T00:00:00Z");
+  const at = (ms: number) => new Date(now + ms).toISOString();
+  assert.deepEqual(formatRemainingTime(at(30 * 1000), now), { label: "あと1分", urgent: true });
+  assert.deepEqual(formatRemainingTime(at(59 * 60_000), now), { label: "あと59分", urgent: true });
+  assert.deepEqual(formatRemainingTime(at(5 * 3_600_000 + 1000), now), { label: "あと5時間", urgent: true });
+  assert.deepEqual(formatRemainingTime(at(23 * 3_600_000 + 59 * 60_000), now), { label: "あと23時間", urgent: true });
+  assert.deepEqual(formatRemainingTime(at(24 * 3_600_000), now), { label: "あと1日", urgent: false });
+  assert.deepEqual(formatRemainingTime(at(50 * 3_600_000), now), { label: "あと2日", urgent: false });
+  assert.equal(formatRemainingTime("", now), null);
+  assert.equal(formatRemainingTime("bad", now), null);
+  assert.equal(formatRemainingTime(at(-1000), now), null);
+});

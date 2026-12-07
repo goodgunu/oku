@@ -62,7 +62,19 @@ export function LibraryList({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [compareNotice, setCompareNotice] = useState<string | null>(null);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  // 「あと◯時間」を1分ごとに更新する（画面が見えているときだけ。秒ごとのタイマーは使わない）
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState === "visible") setNow(Date.now());
+    };
+    const timer = window.setInterval(tick, 60_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
   // ページ分け: 表示件数はこのブラウザに覚える。今のページは ?page= に残す
   const [pageSize, setPageSize] = useState<PageSize>(() => {
     if (typeof window === "undefined") return DEFAULT_PAGE_SIZE;

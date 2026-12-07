@@ -7,6 +7,7 @@ import { LoginGate } from "@/components/login-gate";
 import { BookmarkletCard } from "@/components/bookmarklet-card";
 import { NotifySettingCard } from "@/components/notify-setting";
 import { WatchlistPanel } from "@/components/watchlist-panel";
+import { SoldHistoryPanel } from "@/components/sold-history-panel";
 import { identity } from "@/lib/current-user";
 import { latestCheckedAt } from "@/lib/format";
 import { listRecords } from "@/lib/store";
@@ -38,6 +39,7 @@ export default async function HomePage() {
         checkedCount={checkedCount}
         totalCount={listings.length}
       />
+      <SoldHistoryPanel listings={listings} />
       <WatchlistPanel listings={listings} initialRules={watchRules} />
       <BookmarkletCard />
       <div id="line-add-card" className="scroll-mt-4">

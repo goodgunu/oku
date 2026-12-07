@@ -6,7 +6,7 @@ import { CONTACT_EMAIL } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "よくある質問・料金と保存期間",
-  description: "おくの料金、保存件数・保存期間、対応するURL、通知の止め方、データの書き出しと削除、写真の扱いについて。",
+  description: "おくの料金、保存件数・保存期間、対応するURL、毎朝の取得のしかた、通知の止め方、データの書き出しと削除、写真の扱いについて。",
   ...canonicalMetadata("/faq"),
   openGraph: {
     url: "/faq",
@@ -29,6 +29,10 @@ const FAQ_JSON_LD_ITEMS = [
   {
     question: "どのサイトのURLに対応していますか？",
     answer: "ヤフオク！、メルカリ、Yahoo!フリマ（PayPayフリマ）、ジモティーの4サイトの出品ページURLに対応しています。",
+  },
+  {
+    question: "保存した出品は、いつ・どのように確認していますか？",
+    answer: "毎朝7時ごろ（日本時間）に、保存された出品ページだけを1日1回確認します。ほかのサイトの一覧を集めたり、リアルタイムでは見に行ったりしません。一時的につながないだけでは終了扱いせず、ページが見つからない状態が別の日に2回続いたときだけ終了とします。LINEのお知らせはお気に入りの出品について、同じ朝の1通にまとめて届きます。",
   },
   {
     question: "LINE通知を止めることはできますか？",
@@ -94,6 +98,23 @@ export default function FaqPage() {
           </li>
           <li>
             <strong>ジモティー</strong>：<code className="break-all">https://jmty.jp/...</code>
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="毎朝の確認のしかた">
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong>時刻と回数</strong>：毎日、朝7時ごろ（日本時間）に1回だけ確認します。リアルタイムの監視ではありません。
+          </li>
+          <li>
+            <strong>見に行く範囲</strong>：ご自身が保存した出品ページのURLだけを確認します。検索結果や、保存していない出品の一覧は取りに行きません。
+          </li>
+          <li>
+            <strong>終了の判定</strong>：一時的につながない・混雑しているだけでは「掲載終了」にしません。ページが見つからない（404など）状態が、別の日に2回続いたときだけ終了とします。終わった出品の記録と写真は、消すまで残ります。
+          </li>
+          <li>
+            <strong>LINEのお知らせ</strong>：お気に入り（♥）の出品について、値下げ・まもなく終了・終了を、同じ朝の1通にまとめてお知らせします。通知の数を増やすための追加の送信はありません。
           </li>
         </ul>
       </Section>

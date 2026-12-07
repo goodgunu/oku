@@ -153,6 +153,7 @@ export function buildPrintableHtml(records: ReadonlyArray<ArchiveRecord>, nowIso
               <p class="price">${escapeHtml(priceHeading)}：<strong>${escapeHtml(priceValue)}</strong>${endedDate ? ` <span class="muted">（終了日 ${escapeHtml(endedDate)}）</span>` : ""}</p>
               <p class="meta">保存日：${escapeHtml(jstDateOnly(item.savedAt) || "—")}${item.seller ? ` ／ 出品者：${escapeHtml(item.seller)}` : ""}${item.bidCount != null ? ` ／ 入札：${item.bidCount}件` : ""}</p>
               ${memoText ? `<p class="memo">メモ：${escapeHtml(memoText)}</p>` : ""}
+              ${(item.tags ?? []).length ? `<p class="memo">タグ：${escapeHtml((item.tags ?? []).map((t) => "#" + t).join(" "))}</p>` : ""}
               <p class="url">${escapeHtml(item.sourceUrl)}</p>
             </div>
           </div>

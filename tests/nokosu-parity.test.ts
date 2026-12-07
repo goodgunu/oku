@@ -330,4 +330,7 @@ test("buildListingsCsv and buildPrintableHtml export saved listings safely", () 
   assert.ok(html.includes("&lt;script&gt;"));
   assert.ok(html.includes("印刷 / PDFとして保存"));
   assert.ok(html.includes("要確認"));
+  assert.ok(!html.includes("タグ："));
+  const taggedHtml = buildPrintableHtml([{ ...rec, tags: ["本命", "保留"] }], "2026-12-03T06:00:00.000Z");
+  assert.ok(taggedHtml.includes("タグ：#本命 #保留"));
 });

@@ -502,17 +502,17 @@ export function LibraryList({
                 : "border-[#ffdc00] bg-[#ffdc00] text-black hover:bg-[#f5c400]"
             }`}
           >
-            {showAdd ? "× 閉じる" : "＋ URLから直接追加"}
+            {showAdd ? "× 閉じる" : "URLから追加する"}
           </button>
           {listings.length > 0 && (
             <>
               <button
                 type="button"
                 onClick={exportCsv}
-                title={hasExtraFilter ? `表示中の${shown.length}件をCSVで書き出し` : `全${listings.length}件をCSVで書き出し`}
+                title={hasExtraFilter ? `表示中の${shown.length}件をCSVで書き出す` : `全${listings.length}件をCSVで書き出す`}
                 className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
               >
-                CSV出力
+                CSVを書き出す
               </button>
               <button
                 type="button"
@@ -520,7 +520,7 @@ export function LibraryList({
                 title={hasExtraFilter ? `表示中の${shown.length}件を印刷・PDF用に開く` : `全${listings.length}件を印刷・PDF用に開く`}
                 className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
               >
-                PDF・印刷用
+                印刷用に開く
               </button>
             </>
           )}
@@ -528,7 +528,7 @@ export function LibraryList({
             href="#line-add-card"
             className="inline-flex h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-[#FFF8D6]"
           >
-            使い方（LINE）
+            LINEの使い方を見る
           </a>
         </div>
       </div>
@@ -760,7 +760,7 @@ export function LibraryList({
                     selectMode ? "border-ink bg-ink text-white" : "border-border bg-card text-muted hover:text-ink"
                   }`}
                 >
-                  {selectMode ? "選択をやめる" : "選択"}
+                  {selectMode ? "選択をやめる" : "選ぶ"}
                 </button>
 
                 <button

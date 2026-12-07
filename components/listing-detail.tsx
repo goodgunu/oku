@@ -239,7 +239,7 @@ export function ListingDetail({
             className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#0f1419] px-3 text-xs font-bold text-white"
           >
             <XIcon className="size-3.5" />
-            Xで共有
+            Xで共有する
           </button>
 
           <button
@@ -251,7 +251,7 @@ export function ListingDetail({
             className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#0f1419] bg-white px-3 text-xs font-bold text-[#0f1419] hover:bg-background"
           >
             <Share className="size-3.5" />
-            共有
+            共有する
           </button>
 
           <button
@@ -261,7 +261,7 @@ export function ListingDetail({
             data-control="copy-url"
           >
             <Copy className="size-3.5" aria-hidden="true" />
-            URLをコピー
+            URLをコピーする
           </button>
 
           <button
@@ -271,7 +271,7 @@ export function ListingDetail({
             className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-bold text-ink hover:bg-background disabled:opacity-50"
           >
             <RefreshCw className={`size-3.5 ${checking ? "animate-spin" : ""}`} />
-            {checking ? "確認中…" : "掲載を確認"}
+            {checking ? "確認中…" : "掲載を確認する"}
           </button>
 
           <button
@@ -732,7 +732,7 @@ export function ListingDetail({
               onClick={() => void checkNow()}
               className="h-11 flex-1 rounded-full border border-border bg-background text-sm font-bold text-ink hover:bg-card disabled:opacity-50"
             >
-              {checking ? "確認中…" : "掲載を確認"}
+              {checking ? "確認中…" : "掲載を確認する"}
             </button>
             <a
               href={listing.sourceUrl}

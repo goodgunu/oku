@@ -72,7 +72,7 @@ export function DataControls({ listingCount }: { listingCount: number }) {
       <div>
         <h3 className="text-sm font-bold text-ink">データの書き出しと削除</h3>
         <p className="mt-1 text-xs leading-5 text-muted">
-          保存した出品・メモ・タグ・ウォッチを、JSONファイルとしてまとめて書き出せます。一覧上の「CSV出力」「PDF・印刷用」も使えます。詳しくは{" "}
+          保存した出品・メモ・タグ・ウォッチを、JSONファイルとしてまとめて書き出せます。一覧上の「CSVを書き出す」「印刷用に開く」も使えます。詳しくは{" "}
           <Link href="/faq" className="font-bold underline decoration-[#ffdc00] decoration-2 underline-offset-2">
             よくある質問
           </Link>

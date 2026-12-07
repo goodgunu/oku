@@ -75,6 +75,22 @@ export function LibraryList({
       document.removeEventListener("visibilitychange", tick);
     };
   }, []);
+
+  // 「/」で検索欄にフォーカス（入力中や修飾キーつきは無視。ヒントはパソコン幅だけ出す）
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "/" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const t = e.target;
+      if (t instanceof HTMLElement) {
+        const tag = t.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t.isContentEditable) return;
+      }
+      e.preventDefault();
+      searchRef.current?.focus();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // ページ分け: 表示件数はこのブラウザに覚える。今のページは ?page= に残す
   const [pageSize, setPageSize] = useState<PageSize>(() => {
     if (typeof window === "undefined") return DEFAULT_PAGE_SIZE;
@@ -102,6 +118,7 @@ export function LibraryList({
   const [addBusy, setAddBusy] = useState(false);
   const [addMessage, setAddMessage] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setListings(initialListings);
@@ -664,14 +681,24 @@ export function LibraryList({
               </div>
 
               <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-initial">
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="タイトル・メモ・タグで検索"
-                  aria-label="キーワードで検索"
-                  className="h-9 min-w-[160px] flex-1 rounded-lg border border-border bg-background px-3 text-xs text-ink outline-none focus:border-ink sm:w-52 sm:flex-initial"
-                />
+                <div className="relative min-w-[160px] flex-1 sm:w-52 sm:flex-initial">
+                  <input
+                    ref={searchRef}
+                    id="library-search"
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="タイトル・メモ・タグで検索"
+                    aria-label="キーワードで検索"
+                    className="h-9 w-full rounded-lg border border-border bg-background px-3 pr-8 text-xs text-ink outline-none focus:border-ink"
+                  />
+                  <kbd
+                    className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border border-border bg-card px-1.5 py-0.5 text-[10px] font-bold text-muted sm:inline"
+                    title="キーボードの / で検索欄に移ります"
+                  >
+                    /
+                  </kbd>
+                </div>
                 <select
                   aria-label="並べ替え"
                   data-control="sort"

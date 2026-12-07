@@ -16,6 +16,7 @@ import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_KEY, paginate, parsePage, pars
 import { buildListingsCsv, buildPrintableHtml } from "@/lib/export";
 import { endedPriceHeading, ENDED_STATUS_LABEL, formatElapsedDays, formatEndedDate, formatRemainingTime } from "@/lib/format";
 import { compareBidLimit } from "@/lib/bid-limit";
+import { compareTargetPrice } from "@/lib/target-price";
 import { formatPriceSum, libraryTotals, sumPrices } from "@/lib/listing-totals";
 import { BULK_SAVE_LIMIT, capBulkUrls, extractListingUrls, formatBulkSaveSummary } from "@/lib/bulk-urls";
 import { explainSaveError } from "@/lib/save-error";
@@ -1096,6 +1097,17 @@ export function LibraryList({
                                 }`}
                               >
                                 {compareBidLimit(item.priceYen, item.bidLimitYen)?.label}
+                              </span>
+                            ) : null}
+                            {item.targetPriceYen != null && item.availability !== "ended" ? (
+                              <span
+                                className={`text-[11px] font-bold ${
+                                  compareTargetPrice(item.priceYen, item.targetPriceYen)?.status === "reached"
+                                    ? "text-emerald-800"
+                                    : "text-muted"
+                                }`}
+                              >
+                                {compareTargetPrice(item.priceYen, item.targetPriceYen)?.label}
                               </span>
                             ) : null}
                             {item.availability === "ended" && endedDate ? (

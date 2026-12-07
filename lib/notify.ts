@@ -4,6 +4,7 @@ import { type LineLink } from "@/lib/line-link";
 import { deleteAppJson, listLineLinkNames, listNotifyQueueFolders, listRecords, readAppJson, writeAppJson } from "@/lib/store";
 import { similarSearchUrl } from "@/lib/similar";
 import { effectiveMinDropYen, sanitizeNotifyMinDropYen } from "@/lib/notify-threshold";
+import { crossedTargetPrice } from "@/lib/target-price";
 import type { ArchiveRecord } from "@/lib/types";
 import { normalizeAccountKey, safeLineUserId, userFolder } from "@/lib/account";
 
@@ -35,6 +36,14 @@ export type NotifyEvent =
       price: string;
       endsAtLabel: string;
       at: string;
+    }
+  | {
+      kind: "target";
+      listingId: string;
+      name: string;
+      price: string;
+      targetPrice: string;
+      at: string;
     };
 
 export type NotifySettings = {
@@ -55,7 +64,7 @@ export type NotifySettingsPatch = Partial<
 >;
 
 export type NotifyHistoryItem = {
-  kind: "drop" | "ended" | "ending_soon";
+  kind: "drop" | "ended" | "ending_soon" | "target";
   listingId: string;
   name: string;
   summary: string;
@@ -167,22 +176,31 @@ export function detectEvents(before: ArchiveRecord, after: ArchiveRecord, nowIso
       },
     ];
   }
+  const events: NotifyEvent[] = [];
   if (before.priceYen != null && after.priceYen != null && after.priceYen < before.priceYen) {
     const drop = before.priceYen - after.priceYen;
-    return [
-      {
-        kind: "drop",
-        listingId: after.id,
-        name,
-        fromPrice: priceDisplay(before),
-        toPrice: priceDisplay(after),
-        deltaText: `${drop.toLocaleString("ja-JP")}円値下げ`,
-        dropYen: drop,
-        at: nowIso,
-      },
-    ];
+    events.push({
+      kind: "drop",
+      listingId: after.id,
+      name,
+      fromPrice: priceDisplay(before),
+      toPrice: priceDisplay(after),
+      deltaText: `${drop.toLocaleString("ja-JP")}円値下げ`,
+      dropYen: drop,
+      at: nowIso,
+    });
   }
-  return [];
+  if (crossedTargetPrice(before, after) && after.priceYen != null && after.targetPriceYen != null) {
+    events.push({
+      kind: "target",
+      listingId: after.id,
+      name,
+      price: priceDisplay(after),
+      targetPrice: formatYen(after.targetPriceYen),
+      at: nowIso,
+    });
+  }
+  return events;
 }
 
 /** お気に入り出品の終了時刻が指定時間以内に迫っている場合、終了前リマインドイベントを返す */
@@ -254,6 +272,7 @@ export function mergeEvents(existing: NotifyEvent[], incoming: NotifyEvent[]): N
     if (ev.kind === "ended") {
       byKey.delete(`drop:${ev.listingId}`);
       byKey.delete(`ending_soon:${ev.listingId}`);
+      byKey.delete(`target:${ev.listingId}`);
     }
   }
   return [...byKey.values()];
@@ -273,6 +292,7 @@ export function nextStepLine(ev: NotifyEvent): string {
     if (ev.bidLimitYen != null) return `次は：入札上限（${formatYen(ev.bidLimitYen)}）と比べてみよう`;
     return "次は：入札上限と比べてみよう";
   }
+  if (ev.kind === "target") return "次は：入札上限と比べて、買うか考えてみよう";
   if (ev.kind === "ending_soon") return "次は：終了時刻を確認しよう";
   if (ev.kind === "ended" && ev.similarUrl) return `次は：似た出品を探そう ${ev.similarUrl}`;
   return "次は：似た出品を探そう";
@@ -328,16 +348,34 @@ export function digestText(events: NotifyEvent[], baseUrl: string, now = new Dat
   if (events.length === 0) return null;
   const { label } = jstDateParts(now);
   const drops = events.filter((e): e is Extract<NotifyEvent, { kind: "drop" }> => e.kind === "drop");
+  const targets = events.filter((e): e is Extract<NotifyEvent, { kind: "target" }> => e.kind === "target");
   const endingSoon = events.filter((e): e is Extract<NotifyEvent, { kind: "ending_soon" }> => e.kind === "ending_soon");
   const ended = events.filter((e): e is Extract<NotifyEvent, { kind: "ended" }> => e.kind === "ended");
+  const dropIds = new Set(drops.map((ev) => ev.listingId));
+  const targetById = new Map(targets.map((ev) => [ev.listingId, ev]));
+  const standaloneTargets = targets.filter((ev) => !dropIds.has(ev.listingId));
   const lines: string[] = [`おくからのお知らせ（${label}）`];
 
   if (drops.length > 0) {
     lines.push("", `【値下げ】${drops.length}件`);
     for (const ev of drops.slice(0, MAX_LINES_PER_GROUP)) {
-      lines.push(`・${ev.name}`, `　${ev.fromPrice} → ${ev.toPrice}（${ev.deltaText}）`, `　${nextStepLine(ev)}`);
+      const hit = targetById.get(ev.listingId);
+      const priceLine = hit
+        ? `　${ev.fromPrice} → ${ev.toPrice}（${ev.deltaText}）目標の${hit.targetPrice}に届きました`
+        : `　${ev.fromPrice} → ${ev.toPrice}（${ev.deltaText}）`;
+      lines.push(`・${ev.name}`, priceLine, `　${nextStepLine(ev)}`);
     }
     if (drops.length > MAX_LINES_PER_GROUP) lines.push(`　ほか${drops.length - MAX_LINES_PER_GROUP}件`);
+  }
+
+  if (standaloneTargets.length > 0) {
+    lines.push("", `【値下げ待ち】${standaloneTargets.length}件`);
+    for (const ev of standaloneTargets.slice(0, MAX_LINES_PER_GROUP)) {
+      lines.push(`・${ev.name}`, `　いま ${ev.price}（目標の${ev.targetPrice}に届きました）`, `　${nextStepLine(ev)}`);
+    }
+    if (standaloneTargets.length > MAX_LINES_PER_GROUP) {
+      lines.push(`　ほか${standaloneTargets.length - MAX_LINES_PER_GROUP}件`);
+    }
   }
 
   if (endingSoon.length > 0) {
@@ -396,8 +434,10 @@ export function buildHistoryEntry(
   sentAt: string,
 ): NotifyHistoryEntry {
   const drops = events.filter((e): e is Extract<NotifyEvent, { kind: "drop" }> => e.kind === "drop");
+  const targets = events.filter((e): e is Extract<NotifyEvent, { kind: "target" }> => e.kind === "target");
   const endingSoon = events.filter((e): e is Extract<NotifyEvent, { kind: "ending_soon" }> => e.kind === "ending_soon");
   const ended = events.filter((e): e is Extract<NotifyEvent, { kind: "ended" }> => e.kind === "ended");
+  const dropIds = new Set(drops.map((ev) => ev.listingId));
   const items: NotifyHistoryItem[] = [
     ...drops.map((ev) => ({
       kind: "drop" as const,
@@ -405,6 +445,14 @@ export function buildHistoryEntry(
       name: ev.name,
       summary: `${ev.fromPrice} → ${ev.toPrice}（${ev.deltaText}）`,
     })),
+    ...targets
+      .filter((ev) => !dropIds.has(ev.listingId))
+      .map((ev) => ({
+        kind: "target" as const,
+        listingId: ev.listingId,
+        name: ev.name,
+        summary: `目標の${ev.targetPrice}に届きました（${ev.price}）`,
+      })),
     ...endingSoon.map((ev) => ({
       kind: "ending_soon" as const,
       listingId: ev.listingId,

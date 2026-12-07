@@ -98,6 +98,8 @@ export type ArchiveRecord = {
   bidLimitYen?: number;
   /** この出品だけの「○円以上下がったときだけLINE通知」（円。無いときは共通設定） */
   notifyMinDropYen?: number;
+  /** この値段まで下がったら、朝のLINEの1通に載せる（円。無い・古い保存データは未設定） */
+  targetPriceYen?: number;
 };
 
 export type ParseResult =

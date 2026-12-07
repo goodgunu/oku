@@ -2,6 +2,7 @@ import { currentUser, unauthorized } from "@/lib/current-user";
 import { deleteRecord, getRecord, putRecord } from "@/lib/store";
 import { isListingId } from "@/lib/sources";
 import { normalizeTags } from "@/lib/tags";
+import { parseTargetPriceYen } from "@/lib/target-price";
 import { parseBidLimitYen } from "@/lib/bid-limit";
 import { sanitizeNotifyMinDropYen } from "@/lib/notify-threshold";
 import type { ArchiveRecord, MemoEntry, ParsedPhoto, WatchStatus } from "@/lib/types";
@@ -93,6 +94,14 @@ export async function PATCH(request: Request, context: Ctx) {
     const yen = sanitizeNotifyMinDropYen((body as { notifyMinDropYen?: unknown }).notifyMinDropYen);
     if (yen != null) next.notifyMinDropYen = yen;
     else delete next.notifyMinDropYen;
+  }
+  if ("targetPriceYen" in body) {
+    const parsed = parseTargetPriceYen((body as { targetPriceYen?: unknown }).targetPriceYen);
+    if (parsed === "invalid") {
+      return Response.json({ message: "目標価格は1円以上の整数で入力してください。" }, { status: 400 });
+    }
+    if (parsed == null) delete next.targetPriceYen;
+    else next.targetPriceYen = parsed;
   }
   if (body.availability === "live" || body.availability === "ended" || body.availability === "unknown") {
     next.availability = body.availability;

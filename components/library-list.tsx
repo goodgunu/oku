@@ -18,6 +18,7 @@ import { endedPriceHeading, formatElapsedDays, formatEndedDate, formatRemainingT
 import { compareBidLimit } from "@/lib/bid-limit";
 import { formatPriceSum, libraryTotals, sumPrices } from "@/lib/listing-totals";
 import { AddToHomeGuide } from "@/components/add-to-home-guide";
+import { TagEditor } from "@/components/tag-editor";
 import { priceChange } from "@/lib/price-history";
 import { sourceLabel } from "@/lib/source-labels";
 import type { ArchiveRecord } from "@/lib/types";
@@ -121,6 +122,7 @@ export function LibraryList({
   const [addBusy, setAddBusy] = useState(false);
   const [addMessage, setAddMessage] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
+  const [pendingSave, setPendingSave] = useState<ArchiveRecord | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -236,6 +238,7 @@ export function LibraryList({
     setAddBusy(true);
     setAddMessage(null);
     setAddError(null);
+    setPendingSave(null);
     try {
       const response = await fetch("/api/archive", {
         method: "POST",
@@ -260,13 +263,9 @@ export function LibraryList({
         const rec = data.record;
         setListings((prev) => [rec, ...prev.filter((item) => item.id !== rec.id)]);
         setJustAddedId(rec.id);
+        setPendingSave(rec);
       }
       router.refresh();
-      if (data.record?.id) {
-        const id = data.record.id;
-        // チェックが描かれるのを少しだけ見せてから詳細へ
-        window.setTimeout(() => router.push(`/listings/${id}`), 450);
-      }
     } catch (e) {
       if (!(e instanceof Error && (e.message === "archive-error" || e.message === "empty"))) {
         setAddError("通信に失敗しました。もう一度試してください。");
@@ -275,6 +274,40 @@ export function LibraryList({
     } finally {
       setAddBusy(false);
     }
+  }
+
+
+  async function savePendingTags(next: string[]) {
+    if (!pendingSave) return;
+    const id = pendingSave.id;
+    const before = pendingSave.tags;
+    setPendingSave((cur) => (cur ? { ...cur, tags: next } : cur));
+    setListings((prev) => prev.map((item) => (item.id === id ? { ...item, tags: next } : item)));
+    try {
+      const res = await fetch(`/api/library/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tags: next }),
+      });
+      if (!res.ok) throw new Error("tag-save");
+      const data = (await res.json()) as { listing?: ArchiveRecord; record?: ArchiveRecord };
+      const updated = data.record || data.listing;
+      if (updated) {
+        setPendingSave(updated);
+        setListings((prev) => prev.map((item) => (item.id === id ? updated : item)));
+      }
+    } catch {
+      setPendingSave((cur) => (cur ? { ...cur, tags: before } : cur));
+      setListings((prev) => prev.map((item) => (item.id === id ? { ...item, tags: before } : item)));
+      showToast("タグを保存できませんでした。もう一度お試しください");
+    }
+  }
+
+  function openPendingDetail() {
+    if (!pendingSave) return;
+    const id = pendingSave.id;
+    setPendingSave(null);
+    router.push(`/listings/${id}`);
   }
 
   // 消すカードはふっと薄れて消え、残りのカードが transform で詰まる（useExit → useFlipList）
@@ -536,6 +569,28 @@ export function LibraryList({
               <CheckMark size={16} />
               {addMessage}
             </p>
+          )}
+          {pendingSave && (
+            <div className="mt-3 space-y-3 rounded-xl border border-[#E5C200] bg-white p-3">
+              <p className="text-xs font-bold text-ink">タグを付けますか？（任意）</p>
+              <TagEditor tags={pendingSave.tags ?? []} onChange={(next) => void savePendingTags(next)} />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={openPendingDetail}
+                  className="inline-flex h-9 items-center rounded-full bg-[#ffdc00] px-3.5 text-xs font-bold text-black hover:bg-[#f5c400]"
+                >
+                  詳細を見る
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingSave(null)}
+                  className="inline-flex h-9 items-center rounded-full border border-border bg-card px-3.5 text-xs font-bold text-ink hover:bg-background"
+                >
+                  いまは閉じる
+                </button>
+              </div>
+            </div>
           )}
           <p className="mt-3 text-xs leading-relaxed text-muted">
             出品が生きているうちにURLを貼ると、タイトル・価格・写真などをメモとして残します。各アプリの共有からLINEの「おく」へ送ることもできます。
